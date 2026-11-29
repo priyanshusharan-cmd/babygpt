@@ -174,11 +174,20 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--data-dir", default="data")
     parser.add_argument("--out-dir", dest="out_dir")
     parser.add_argument("--max-steps", dest="max_steps", type=int)
+    parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"])
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     overrides = {
-        k: v for k, v in {"out_dir": args.out_dir, "max_steps": args.max_steps}.items() if v
+        k: v
+        for k, v in {
+            "out_dir": args.out_dir,
+            "max_steps": args.max_steps,
+            "device": args.device,
+        }.items()
+        if v
     }
+    if args.max_steps and cfg.train.warmup_steps >= args.max_steps:
+        overrides["warmup_steps"] = args.max_steps // 10  # keep short dry runs valid
     if overrides:
         cfg = config_from_dict(
             {
