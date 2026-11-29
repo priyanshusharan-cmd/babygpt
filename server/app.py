@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from babygpt.data.chat_format import render_prompt
 from babygpt.data.reasoning import SYSTEM_THINK
 from babygpt.inference.engine import Engine
+from babygpt.inference.tools import calculator_hook
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
@@ -137,6 +138,8 @@ def create_app(
             history = [{"role": "system", "content": SYSTEM_THINK}, *history]
         prompt = render_prompt(history, tok)
 
+        calc = calculator_hook(tok)
+
         def stream() -> Iterator[str]:
             ids: list[int] = []
             sent = ""
@@ -148,6 +151,9 @@ def create_app(
                     temperature=req.temperature,
                     top_p=req.top_p,
                     stop_ids={end_id},
+                    # Numbers repeat in worked maths, so only discourage repeats in chat.
+                    repetition_penalty=1.0 if req.reasoning else 1.1,
+                    tool=calc,
                 ):
                     ids.append(event.id)
                     full = tok.decode(ids)

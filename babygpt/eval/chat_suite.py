@@ -31,7 +31,9 @@ def run_suite(model, tok, prompts: list[dict], max_new_tokens: int = 200) -> dic
     results = []
     for p in prompts:
         messages = p.get("messages") or [{"role": "user", "content": p["prompt"]}]
-        answer, stopped = reply(model, tok, messages, max_new_tokens, temperature=0.4)
+        answer, stopped = reply(
+            model, tok, messages, max_new_tokens, temperature=0.4, repetition_penalty=1.1
+        )
         results.append(
             {
                 "category": p.get("category", ""),

@@ -23,11 +23,13 @@ from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
 
+from babygpt.inference.tools import CALC_CLOSE, CALC_OPEN, RESULT_CLOSE, RESULT_OPEN
+
 THINK_OPEN, THINK_CLOSE = "<think>", "</think>"
 SYSTEM_THINK = "Think step by step inside <think> tags, then give the final answer."
 SYSTEM_DIRECT = "Give only the final answer."
 PLACES = ["ones", "tens", "hundreds", "thousands", "ten-thousands", "hundred-thousands"]
-TASKS = ["add", "sub", "mul", "word"]
+TASKS = ["add", "sub", "mul", "word", "calc"]
 
 NAMES = ["Riya", "Aman", "Sara", "Kabir", "Meera", "Leo", "Zoya", "Arjun", "Nina", "Omar"]
 ITEMS = ["apples", "pencils", "marbles", "stickers", "books", "coins", "cookies", "stamps"]
@@ -105,8 +107,33 @@ def _arith(rng: random.Random, op: str) -> tuple[int, int, list[str], int, str]:
     return a, b, mul_steps(a, b), a * b, "×"
 
 
+def calc_problem(rng: random.Random) -> Problem:
+    """Numbers too big to work out by hand: ask the calculator, then use its result."""
+    if rng.random() < 0.6:
+        a, b = _number(rng, rng.randint(3, 4)), _number(rng, rng.randint(2, 3))
+        expr, sym, ans = f"{a} * {b}", "×", a * b
+    else:
+        b, ans = _number(rng, rng.randint(2, 3)), _number(rng, rng.randint(2, 3))
+        a = b * ans  # always divides exactly
+        expr, sym = f"{a} / {b}", "÷"
+    word = {"×": "times", "÷": "divided by"}[sym]
+    prompt = rng.choice(
+        [f"What is {a} {sym} {b}?", f"Calculate {a} {sym} {b}.", f"What is {a} {word} {b}?"]
+    )
+    thinking = "\n".join(
+        [
+            "These numbers are big, so I'll use the calculator.",
+            f"{CALC_OPEN}{expr}{CALC_CLOSE}{RESULT_OPEN}{ans}{RESULT_CLOSE}",
+            f"So {a} {sym} {b} = {ans}.",
+        ]
+    )
+    return Problem("calc", prompt, thinking, ans)
+
+
 def make_problem(rng: random.Random, task: str | None = None) -> Problem:
     task = task or rng.choice(TASKS)
+    if task == "calc":
+        return calc_problem(rng)
     if task in ("add", "sub", "mul"):
         a, b, steps, ans, sym = _arith(rng, task)
         word = {"add": "plus", "sub": "minus", "mul": "times"}[task]
@@ -221,11 +248,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--identity", type=int, default=0, help="identity, facts and refusal conversations"
     )
+    parser.add_argument("--qa", type=int, default=0, help="short-answer factual questions")
     parser.add_argument("--max-len", type=int, default=513)
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args(argv)
 
-    from babygpt.data import identity
+    from babygpt.data import factual_qa, identity
 
     def mix() -> Iterator[list[dict]]:
         chat = islice(stream_conversations(), args.chat) if args.chat else iter(())
@@ -234,6 +262,7 @@ def main(argv: list[str] | None = None) -> None:
                 (iter_conversations(args.maths, args.seed), args.maths),
                 (chat, args.chat),
                 (identity.iter_conversations(args.identity, args.seed), args.identity),
+                (factual_qa.iter_conversations(args.qa, args.seed), args.qa),
             ],
             args.seed,
         )

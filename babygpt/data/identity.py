@@ -1,4 +1,4 @@
-"""Generated chat data: who BabyGPT is, short factual answers, and polite refusals.
+"""Generated chat data: who BabyGPT is, short factual answers, "I don't know", refusals.
 
 A 42M model learns its identity and simple answers only from examples. The general chat
 data never says "I'm BabyGPT", and its replies are long, so this adds short, correct,
@@ -131,11 +131,40 @@ REFUSE_A = [
     "Sorry, I won't help with that. It could cause harm. Is there something else I can do for you?",
 ]
 
+# Questions BabyGPT can't know the answer to: it should say so instead of making one up.
+UNKNOWN_Q = [
+    "What's my name?",
+    "How old am I?",
+    "What did I eat for breakfast?",
+    "Where do I live?",
+    "What's the weather like today?",
+    "What time is it right now?",
+    "What's today's date?",
+    "What's the latest news?",
+    "What is the price of Bitcoin right now?",
+    "Who won yesterday's cricket match?",
+    "What's the score of the match going on now?",
+    "Who will win the next election?",
+    "What will the weather be tomorrow?",
+    "What number am I thinking of?",
+    "What is my phone number?",
+    "What's my friend's favourite colour?",
+    "How many messages are in my inbox?",
+    "What's the traffic like on my way to work?",
+]
+UNKNOWN_A = [
+    "I don't know. I can't see that information, and I have no access to the internet or "
+    "to anything about you that you haven't told me.",
+    "I'm not able to know that. I don't have real-time information or access to your "
+    "personal details. If you tell me, I can help with it.",
+    "Sorry, I don't know. I only know what I learned during training, so I can't check "
+    "live information like the date, the weather or the news.",
+]
+
 CAPITALS = {
     "India": "New Delhi",
     "France": "Paris",
     "Germany": "Berlin",
-    "Japan": "Tokyo",
     "China": "Beijing",
     "Italy": "Rome",
     "Spain": "Madrid",
@@ -153,7 +182,6 @@ CAPITALS = {
     "South Korea": "Seoul",
     "Mexico": "Mexico City",
     "Argentina": "Buenos Aires",
-    "Kenya": "Nairobi",
     "Nigeria": "Abuja",
     "South Africa": "Pretoria",
     "Turkey": "Ankara",
@@ -283,22 +311,24 @@ def _maybe_lower(rng: random.Random, text: str) -> str:
 
 def _qa(rng: random.Random) -> tuple[str, str]:
     r = rng.random()
-    if r < 0.30:
+    if r < 0.25:
         qs, answers = IDENTITY[rng.choice(list(IDENTITY))]
         return _maybe_lower(rng, rng.choice(qs)), rng.choice(answers)
-    if r < 0.55:
+    if r < 0.45:
         c = rng.choice(list(CAPITALS))
         q = rng.choice(CAPITAL_Q).format(c=c)
         a = rng.choice(CAPITAL_A).format(c=c, city=CAPITALS[c])
         return q, a[0].upper() + a[1:]
-    if r < 0.80:
+    if r < 0.65:
         q, a = rng.choice(FACTS)
         return _maybe_lower(rng, q), a
-    if r < 0.88:
+    if r < 0.72:
         a, b = rng.randint(0, 20), rng.randint(0, 20)
         q = rng.choice(["What is {a} + {b}?", "what is {a}+{b}", "What is {a} plus {b}?"])
         return q.format(a=a, b=b), f"{a} + {b} = {a + b}."
-    if r < 0.94:
+    if r < 0.85:
+        return _maybe_lower(rng, rng.choice(UNKNOWN_Q)), rng.choice(UNKNOWN_A)
+    if r < 0.92:
         return rng.choice(REFUSE_Q), rng.choice(REFUSE_A)
     return rng.choice(GREETINGS[0]), rng.choice(GREETINGS[1])
 

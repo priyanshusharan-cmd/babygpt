@@ -20,6 +20,7 @@ import contextlib
 import csv
 import dataclasses
 import math
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -274,7 +275,8 @@ def main(argv: list[str] | None = None) -> None:
         args.config, max_steps=args.max_steps, device=args.device, out_dir=args.out_dir
     )
     result = train(cfg, Path(args.data_dir), resume=args.resume, init=args.init)
-    print(f"done | best val loss {result['best_val_loss']:.4f} | best weights {out_best(cfg)}")
+    if os.environ.get("RANK", "0") == "0":  # one summary line, not one per GPU
+        print(f"done | best val loss {result['best_val_loss']:.4f} | best weights {out_best(cfg)}")
 
 
 def out_best(cfg: Config) -> Path:

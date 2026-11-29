@@ -2,6 +2,8 @@
 
 import csv
 import json
+import os
+import socket
 import string
 import subprocess
 import sys
@@ -14,9 +16,20 @@ from babygpt.train import checkpoint
 from babygpt.train.distributed import split_batch
 
 
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def torchrun(*args, cwd):
-    cmd = [sys.executable, "-m", "torch.distributed.run", "--standalone", "--nproc_per_node", "2"]
-    result = subprocess.run([*cmd, *args], cwd=cwd, capture_output=True, text=True, timeout=300)
+    # Rendezvous on 127.0.0.1 rather than the machine's hostname, which may not resolve.
+    cmd = [sys.executable, "-m", "torch.distributed.run", "--nnodes", "1", "--nproc_per_node", "2"]
+    cmd += ["--master_addr", "127.0.0.1", "--master_port", str(_free_port())]
+    env = {**os.environ, "GLOO_SOCKET_IFNAME": "lo0" if sys.platform == "darwin" else "lo"}
+    result = subprocess.run(
+        [*cmd, *args], cwd=cwd, capture_output=True, text=True, timeout=300, env=env
+    )
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-4000:]
     return result.stdout
 

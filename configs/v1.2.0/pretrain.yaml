@@ -1,0 +1,32 @@
+# BabyGPT v1.2.0 continued pretraining: more knowledge. Starts from the v1.0.0 base weights
+# (--init) and reads ~1.2B new tokens, more than half of it encyclopedia:
+#   English Wikipedia without stubs (50%), fresh FineWeb-Edu (40%),
+#   all of Simple English Wikipedia read twice (10%).
+# 18,300 steps x 65,536 tokens. A lower peak learning rate than v1.0.0 (6e-4 vs 1e-3) adds
+# knowledge without wrecking what the model already knows. ~4.5 hours on Kaggle's two T4s.
+model:
+  vocab_size: 32768
+  block_size: 512
+  n_layer: 8
+  n_head: 8
+  d_model: 512
+  dropout: 0.0
+
+train:
+  dataset: knowledge_v1_2
+  out_dir: out/v1.2.0/base
+  batch_size: 16
+  grad_accum_steps: 8
+  max_steps: 18300
+  lr: 0.0006
+  min_lr: 0.00006
+  warmup_steps: 500
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 500
+  eval_steps: 20
+  log_interval: 50
+  seed: 1200
+  device: cuda
+  dtype: auto
+  compile: false

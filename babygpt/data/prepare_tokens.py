@@ -8,6 +8,10 @@ Usage:
     # streamed straight from Hugging Face (run this on Colab, not a laptop)
     python -m babygpt.data.prepare_tokens --dataset fineweb-edu --max-tokens 3e9 \\
         --tokenizer tokenizers/bpe32k.json --out data/fineweb_edu
+    # a blend, by share of text, skipping FineWeb-Edu documents an earlier run used:
+    python -m babygpt.data.prepare_tokens \\
+        --dataset wikipedia:0.5,fineweb-edu:0.4,simple-wikipedia*2:0.1 --skip fineweb-edu=1000000 \\
+        --max-tokens 1e9 --tokenizer tokenizers/bpe32k.json --out data/mix
 
 Every document starts with <|bos|>. A document goes to val if its hash says so, so
 the same document can never be in both splits, and the split is the same on every run.
@@ -125,7 +129,10 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Tokenize text into train/val shards.")
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--input", help=".jsonl file, or .txt with blank lines between documents")
-    src.add_argument("--dataset", help="stream from Hugging Face, e.g. fineweb-edu")
+    src.add_argument(
+        "--dataset",
+        help="Hugging Face dataset, e.g. fineweb-edu, or a blend: wikipedia:0.5,fineweb-edu:0.5",
+    )
     parser.add_argument("--tokenizer", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--val-percent", type=float, default=0.5)
@@ -133,14 +140,35 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-tokens", type=float, default=None)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--skip-docs", type=int, default=0, help="skip documents already used")
+    parser.add_argument(
+        "--skip",
+        action="append",
+        default=[],
+        metavar="NAME=N",
+        help="skip the first N documents of one dataset in a blend (repeatable)",
+    )
     args = parser.parse_args(argv)
 
     if args.input:
         docs: Iterable[str] = iter_docs(Path(args.input))
     else:
-        from babygpt.data.download_text import stream_docs
+        from itertools import islice
 
-        docs = stream_docs(args.dataset)
+        from babygpt.data.download_text import stream_docs
+        from babygpt.data.mix import mix_by_chars, parse_mix
+
+        def per_source(pairs: list[str]) -> dict[str, int]:
+            return {k: int(float(v)) for k, v in (p.split("=") for p in pairs)}
+
+        skips, min_chars = per_source(args.skip), per_source(args.min_chars)
+
+        def read(src) -> Iterator[str]:
+            for _ in range(src.epochs):  # a fresh stream per pass, same documents each time
+                docs = stream_docs(src.name, min_chars.get(src.name, 0))
+                yield from islice(docs, skips.get(src.name, 0), None)
+
+        streams = [(read(src), src.weight) for src in parse_mix(args.dataset)]
+        docs = streams[0][0] if len(streams) == 1 else mix_by_chars(streams)
     if args.skip_docs:
         from itertools import islice
 

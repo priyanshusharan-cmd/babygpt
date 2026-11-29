@@ -9,10 +9,9 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-import torch
-
 from babygpt.data.chat_format import render_prompt
-from babygpt.inference.sampling import generate
+from babygpt.inference.engine import Engine
+from babygpt.inference.tools import calculator_hook
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
@@ -25,25 +24,33 @@ def reply(
     max_new_tokens: int = 256,
     temperature: float = 0.4,
     top_k: int | None = 50,
+    repetition_penalty: float = 1.0,
+    tools: bool = True,
 ) -> tuple[str, bool]:
-    """Generate the assistant's next message. Returns (text, stopped_cleanly)."""
-    device = next(model.parameters()).device
+    """Generate the assistant's next message. Returns (text, stopped_cleanly).
+
+    ``repetition_penalty`` > 1 discourages loops in chat; keep it at 1 for maths, where
+    numbers legitimately repeat. With ``tools`` the calculator answers <calc> calls.
+    """
     ids = render_prompt(messages, tok)
     # Keep room to answer: drop the oldest tokens if the conversation is too long.
     keep = max(1, model.config.block_size - max_new_tokens)
     ids = ids[-keep:]
     end = tok.special_tokens[END]
-    out = generate(
-        model,
-        torch.tensor([ids], device=device),
-        max_new_tokens,
+    out, stopped = [], True
+    events = Engine(model).stream(
+        ids,
+        max_new_tokens=max_new_tokens,
         temperature=temperature,
         top_k=top_k,
-        stop_id=end,
-    )[0, len(ids) :].tolist()
-    stopped = end in out
-    if stopped:
-        out = out[: out.index(end)]
+        top_p=1.0,
+        repetition_penalty=repetition_penalty,
+        stop_ids={end},
+        tool=calculator_hook(tok) if tools else None,
+    )
+    for event in events:
+        out.append(event.id)
+    stopped = len(out) < max_new_tokens  # the engine stops early only at <|end|>
     return tok.decode(out).strip(), stopped
 
 
@@ -75,7 +82,7 @@ def main(argv: list[str] | None = None) -> None:
         if not text:
             continue
         history.append({"role": "user", "content": text})
-        answer, _ = reply(model, tok, history, temperature=args.temperature)
+        answer, _ = reply(model, tok, history, temperature=args.temperature, repetition_penalty=1.1)
         history.append({"role": "assistant", "content": answer})
         print(f"babygpt> {answer}\n")
 
