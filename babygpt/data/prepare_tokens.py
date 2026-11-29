@@ -11,6 +11,7 @@ Usage:
     # a blend, by share of text, skipping FineWeb-Edu documents an earlier run used:
     python -m babygpt.data.prepare_tokens \\
         --dataset wikipedia:0.5,fineweb-edu:0.4,simple-wikipedia*2:0.1 --skip fineweb-edu=1000000 \\
+        --min-chars wikipedia=2000 \\
         --max-tokens 1e9 --tokenizer tokenizers/bpe32k.json --out data/mix
 
 Every document starts with <|bos|>. A document goes to val if its hash says so, so
@@ -146,6 +147,13 @@ def main(argv: list[str] | None = None) -> None:
         default=[],
         metavar="NAME=N",
         help="skip the first N documents of one dataset in a blend (repeatable)",
+    )
+    parser.add_argument(
+        "--min-chars",
+        action="append",
+        default=[],
+        metavar="NAME=N",
+        help="drop documents shorter than N characters, e.g. wikipedia=2000 (repeatable)",
     )
     args = parser.parse_args(argv)
 
