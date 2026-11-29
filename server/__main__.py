@@ -1,0 +1,24 @@
+"""Start the chat server: python -m server --ckpt out/sft_42m/best.pt"""
+
+import argparse
+
+import uvicorn
+
+from server.app import create_app_from_checkpoint
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the BabyGPT chat server.")
+    parser.add_argument("--ckpt", required=True, help="chat model checkpoint (best.pt)")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--db", default="out/chats.db", help="SQLite file for chat history")
+    args = parser.parse_args()
+    app = create_app_from_checkpoint(args.ckpt, args.device, db_path=args.db)
+    print(f"BabyGPT chat on http://{args.host}:{args.port}")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

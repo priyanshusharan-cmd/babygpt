@@ -1,0 +1,76 @@
+"""Stream a sample of raw text from a Hugging Face dataset into a JSONL file.
+
+Usage:
+    python -m babygpt.data.download_text --dataset tinystories --mb 200
+    python -m babygpt.data.download_text --dataset fineweb-edu --mb 300
+
+Streaming means only the requested amount is downloaded, not the whole dataset.
+Each line of the output is one document as a JSON string. Blank lines can't be used as
+separators because documents contain blank lines themselves (paragraph breaks).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+
+DATASETS = {
+    # name: (Hugging Face repo, config, text column)
+    "tinystories": ("roneneldan/TinyStories", None, "text"),
+    "fineweb-edu": ("HuggingFaceFW/fineweb-edu", "sample-10BT", "text"),
+}
+
+
+def write_jsonl(docs: Iterable[str], out: Path, max_bytes: int) -> tuple[int, int]:
+    """Write documents until ``max_bytes`` of text is reached. Returns (text bytes, docs)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    written = n_docs = 0
+    with out.open("w", encoding="utf-8") as f:
+        for doc in docs:
+            doc = doc.strip()
+            if not doc:
+                continue
+            f.write(json.dumps(doc, ensure_ascii=False) + "\n")
+            written += len(doc.encode("utf-8"))
+            n_docs += 1
+            if written >= max_bytes:
+                break
+    return written, n_docs
+
+
+def read_jsonl(path: Path) -> Iterator[str]:
+    with Path(path).open(encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                yield json.loads(line)
+
+
+def stream_docs(name: str) -> Iterable[str]:
+    from datasets import load_dataset  # imported here so tests don't need the data extra
+
+    repo, config, column = DATASETS[name]
+    ds = load_dataset(repo, config, split="train", streaming=True)
+    for row in ds:
+        yield row[column]
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Download a text sample as JSONL.")
+    parser.add_argument("--dataset", choices=sorted(DATASETS), required=True)
+    parser.add_argument("--mb", type=float, default=200, help="how much text to keep")
+    parser.add_argument("--out", help="default: data/text/<dataset>.jsonl")
+    args = parser.parse_args(argv)
+
+    out = Path(args.out or f"data/text/{args.dataset}.jsonl")
+    written, n_docs = write_jsonl(stream_docs(args.dataset), out, int(args.mb * 1e6))
+    print(f"wrote {written / 1e6:.1f} MB of text ({n_docs:,} documents) to {out}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
+    # The streaming client can leave background threads that keep the process alive.
+    import os
+
+    os._exit(0)

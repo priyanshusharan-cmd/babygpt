@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+
+# Datasets, checkpoints and run logs (too big for git; weights go to Hugging Face Hub)
+# Leading slash = repo root only, so babygpt/data/ (code) is still tracked.
+/data/
+/out/
+/dist/
+*.pt
+*.bin
+wandb/
+
+# Web app
+web/node_modules/
+web/.next/
+
+# Secrets and OS files
+.env
+.DS_Store

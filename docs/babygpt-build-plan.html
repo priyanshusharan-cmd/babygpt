@@ -1,0 +1,718 @@
+<title>BabyGPT Build Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: engineering notebook, companion to the BabyGPT roadmap. Test layers, repo tree, phase cards (files | tests), code, debugging table. */
+:root {
+  --bg: #F4F7F6;
+  --surface: #FFFFFF;
+  --ink: #13201C;
+  --muted: #56645F;
+  --line: #D8E0DD;
+  --accent: #0D7062;
+  --accent-soft: #E0EFEB;
+  --warm: #A9500C;
+  --warm-soft: #FAEEDD;
+  --code-bg: #EDF2F0;
+  --grid: rgba(13, 112, 98, 0.06);
+  --font-display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1513; --surface: #161E1B; --ink: #E3EBE8; --muted: #9AAAA4; --line: #283430;
+    --accent: #43C7B2; --accent-soft: #15302A; --warm: #EFA453; --warm-soft: #33261A;
+    --code-bg: #111916; --grid: rgba(67, 199, 178, 0.05); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1513; --surface: #161E1B; --ink: #E3EBE8; --muted: #9AAAA4; --line: #283430;
+  --accent: #43C7B2; --accent-soft: #15302A; --warm: #EFA453; --warm-soft: #33261A;
+  --code-bg: #111916; --grid: rgba(67, 199, 178, 0.05); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.4rem, 5.5vw, 3.6rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.55rem, 3vw, 2rem); font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.2rem; font-weight: 700; }
+p { margin: 0; max-width: 70ch; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 0.86em; }
+:not(pre) > code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.muted { color: var(--muted); }
+.note { font-size: 0.88rem; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 16px; }
+.section-head { display: flex; flex-direction: column; gap: 8px; }
+.label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+
+.hero { display: flex; flex-direction: column; gap: 16px; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fact { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-variant-numeric: tabular-nums; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-block: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+nav.toc a { color: var(--ink); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
+nav.toc a:hover { color: var(--accent); }
+
+/* Test layers */
+.layers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.layer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.layer .q { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; }
+.layer .when { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); }
+.layer ul { margin: 0; padding-left: 1.1em; font-size: 0.88rem; display: flex; flex-direction: column; gap: 3px; }
+.layer .tool { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; }
+.rule { padding: 14px 18px; border-radius: 10px; background: var(--warm-soft); font-size: 0.93rem; }
+.rule b { color: var(--warm); }
+
+/* Code */
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.55; }
+.cm { color: var(--muted); }
+.kw { color: var(--accent); }
+.tree-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: 20px; align-items: start; }
+.tree-notes { display: flex; flex-direction: column; gap: 12px; }
+.tn { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 4px; }
+.tn b { font-family: var(--font-display); font-size: 1rem; }
+
+/* Progress */
+.progress-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bar { flex: 1 1 240px; height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--accent); transition: width 0.3s ease; }
+.progress-label { font-family: var(--font-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.btn { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Phases */
+.phases { display: flex; flex-direction: column; gap: 18px; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.phase.complete { border-color: var(--accent); }
+.phase-head { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+.phase-num { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; line-height: 1; color: var(--line); font-variant-numeric: tabular-nums; }
+.phase.complete .phase-num { color: var(--accent); }
+.phase-title { display: flex; flex-direction: column; gap: 2px; flex: 1 1 300px; min-width: 0; }
+.phase-weeks { font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); }
+.phase-count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.phase-goal { color: var(--muted); }
+.phase-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; }
+.files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.files li { display: flex; flex-direction: column; gap: 1px; font-size: 0.9rem; }
+.files code { font-weight: 500; color: var(--ink); background: none; padding: 0; }
+.files span { color: var(--muted); font-size: 0.86rem; }
+.tests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.tests label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 0.9rem; }
+.tests input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.tests .t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tests .t code { background: none; padding: 0; font-weight: 500; color: var(--accent); overflow-wrap: anywhere; }
+.tests .t span { color: var(--muted); font-size: 0.86rem; }
+.tests input:checked + .t { opacity: 0.55; }
+.checks { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.gate { padding: 12px 16px; border-radius: 10px; background: var(--accent-soft); font-size: 0.92rem; }
+.gate b { color: var(--accent); }
+.cmd pre { font-size: 0.76rem; padding: 12px 14px; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.code-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.code-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.code-card h3 { font-size: 1rem; }
+.code-card p { font-size: 0.88rem; color: var(--muted); }
+.code-card.wide { grid-column: 1 / -1; }
+
+.git { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.git-item { padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; }
+.git-item b { font-family: var(--font-display); font-size: 1rem; }
+footer { font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 900px) {
+  .layers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .tree-grid, .phase-cols, .bottom, .code-grid, .git { grid-template-columns: minmax(0, 1fr); }
+  .phase-num { font-size: 1.7rem; }
+}
+@media (max-width: 480px) {
+  .layers { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="eyebrow">Implementation plan · companion to the <a href="https://claude.ai/artifact/Hne3AWn9VE6RvQ1sBwwbdZ">BabyGPT Roadmap</a></span>
+    <h1>BabyGPT Build Plan</h1>
+    <p class="lede">What to write in each phase, file by file, and how to prove every piece works before you spend GPU money on it.</p>
+    <div class="facts" id="facts">
+      <span class="fact">9 phases</span>
+      <span class="fact">16 weeks</span>
+      <span class="fact" id="fact-tests">tests</span>
+      <span class="fact">pytest · Hypothesis · Playwright</span>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Sections">
+    <a href="#testing">How to test an LLM</a>
+    <a href="#repo">Repo layout</a>
+    <a href="#phases-sec">Phases</a>
+    <a href="#code">Key tests in code</a>
+    <a href="#debug">Debugging guide</a>
+    <a href="#scoreboard">Scoreboard</a>
+    <a href="#git">Git workflow</a>
+  </nav>
+
+  <section id="testing">
+    <div class="section-head">
+      <span class="eyebrow">The big idea</span>
+      <h2>How you test something that "learns"</h2>
+      <p class="muted">Normal code is either right or wrong. A model can be correct code and still be a bad model, or have a silent bug and still train a little. So you check four different things, each at a different time.</p>
+    </div>
+    <div class="layers">
+      <div class="layer">
+        <span class="q">Is the code correct?</span>
+        <span class="when">Unit tests · every push</span>
+        <ul>
+          <li>Tokenizer round-trips text</li>
+          <li>Tensor shapes are right</li>
+          <li>Causal mask hides the future</li>
+          <li>KV cache gives the same answer</li>
+        </ul>
+        <span class="tool">pytest + Hypothesis, CPU, seconds</span>
+      </div>
+      <div class="layer">
+        <span class="q">Is training healthy?</span>
+        <span class="when">Sanity checks · before and during each run</span>
+        <ul>
+          <li>First loss ≈ ln(vocab)</li>
+          <li>Can overfit one batch</li>
+          <li>Gradient norm stays steady</li>
+          <li>Train and val loss both fall</li>
+        </ul>
+        <span class="tool">tiny runs, W&amp;B charts</span>
+      </div>
+      <div class="layer">
+        <span class="q">Is the model any good?</span>
+        <span class="when">Evaluations · every checkpoint</span>
+        <ul>
+          <li>Validation loss</li>
+          <li>HellaSwag accuracy</li>
+          <li>50-prompt chat suite</li>
+          <li>Your own 1–5 ratings</li>
+        </ul>
+        <span class="tool">eval scripts, results saved as JSON</span>
+      </div>
+      <div class="layer">
+        <span class="q">Does the product work?</span>
+        <span class="when">App tests · every PR and after deploy</span>
+        <ul>
+          <li>API returns a stream</li>
+          <li>Bad input is rejected</li>
+          <li>UI streams and stops</li>
+          <li>Live site passes a smoke test</li>
+        </ul>
+        <span class="tool">FastAPI TestClient, Playwright, Locust</span>
+      </div>
+    </div>
+    <div class="rule"><b>One rule for the whole project:</b> tests use a tiny model (2 layers, d_model 32, vocab 64, context 16) so the full suite runs on a laptop CPU in under two minutes. Never wait on a GPU to find out if your code is broken.</div>
+  </section>
+
+  <section id="repo">
+    <div class="section-head">
+      <span class="eyebrow">Folder structure</span>
+      <h2>Repo layout</h2>
+      <p class="muted">Lives in <code>Documents/projects/BabyGPT</code>. Each phase fills in a few of these files and adds its tests.</p>
+    </div>
+    <div class="tree-grid">
+<pre>BabyGPT/
+├── pyproject.toml          <span class="cm"># deps + tool config</span>
+├── Makefile                <span class="cm"># make test / lint / train</span>
+├── README.md
+├── MODEL_CARD.md
+├── configs/                <span class="cm"># one YAML per run</span>
+│   ├── shakespeare_char.yaml
+│   ├── stories_30m.yaml
+│   ├── fineweb_124m.yaml
+│   └── sft_124m.yaml
+├── babygpt/                <span class="cm"># the Python package</span>
+│   ├── config.py
+│   ├── utils.py            <span class="cm"># seeds, device</span>
+│   ├── tokenizer/          <span class="cm"># char.py, bpe.py, special.py</span>
+│   ├── data/               <span class="cm"># prepare_*.py, shards.py, loader.py, chat_format.py</span>
+│   ├── model/              <span class="cm"># attention.py, gpt.py</span>
+│   ├── train/              <span class="cm"># pretrain.py, sft.py, schedule.py, optim.py, checkpoint.py</span>
+│   ├── eval/               <span class="cm"># val_loss.py, hellaswag.py, chat_suite.py</span>
+│   └── inference/          <span class="cm"># kv_cache.py, sampling.py, engine.py</span>
+├── server/                 <span class="cm"># FastAPI app</span>
+├── web/                    <span class="cm"># Next.js chat UI</span>
+├── tests/                  <span class="cm"># one test file per module</span>
+├── evals/                  <span class="cm"># chat_prompts.jsonl, results/*.json</span>
+├── scripts/                <span class="cm"># peek_batch, bench_generate, smoke_test</span>
+├── reports/                <span class="cm"># loss plots, samples, write-ups</span>
+├── notebooks/              <span class="cm"># Colab / Kaggle launchers only</span>
+├── scratch/                <span class="cm"># micrograd, makemore practice</span>
+├── docs/                   <span class="cm"># these two plan pages</span>
+└── .github/workflows/ci.yml</pre>
+      <div class="tree-notes">
+        <div class="tn"><b>Package, not notebooks</b><span class="muted">All real code lives in <code>babygpt/</code>. Notebooks only clone the repo and call it, so Colab and your laptop run the same code.</span></div>
+        <div class="tn"><b>Config files, not edited code</b><span class="muted">Every run is a YAML file you commit. To rerun anything, you just point at its config.</span></div>
+        <div class="tn"><b>Don't commit data or weights</b><span class="muted">Put <code>data/</code>, <code>out/</code> and <code>*.pt</code> in <code>.gitignore</code>. Weights go to Hugging Face Hub.</span></div>
+        <div class="tn"><b>Practice stays separate</b><span class="muted">The micrograd and makemore exercises from Weeks 1–2 go in <code>scratch/</code>, not the package.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="phases-sec">
+    <div class="section-head">
+      <span class="eyebrow">Phase by phase</span>
+      <h2>What to build, how to test it, when to move on</h2>
+      <p class="muted">Tick each test once it passes. Don't start a phase until the previous gate is met. Progress is saved in this browser only.</p>
+    </div>
+    <div class="progress-row">
+      <div class="bar" aria-hidden="true"><div id="bar-fill"></div></div>
+      <span class="progress-label" id="progress-label">0 / 0 tests passing</span>
+      <button class="btn" id="reset" type="button">Clear ticks</button>
+    </div>
+    <div class="phases" id="phases"></div>
+  </section>
+
+  <section id="code">
+    <div class="section-head">
+      <span class="eyebrow">Start here</span>
+      <h2>The tests that catch the most bugs</h2>
+      <p class="muted">Write these four early. Names like <code>new_kv_cache</code> are placeholders, so match them to your own code.</p>
+    </div>
+    <div class="code-grid">
+      <div class="code-card wide">
+        <h3>Shared tiny model fixture</h3>
+        <p>Every model test uses this. Dropout is off and the model is in eval mode, so results are repeatable.</p>
+<pre><span class="cm"># tests/conftest.py</span>
+<span class="kw">import</span> pytest, torch
+<span class="kw">from</span> babygpt.model.gpt <span class="kw">import</span> GPT, GPTConfig
+
+TINY = GPTConfig(vocab_size=64, block_size=16, n_layer=2, n_head=2, d_model=32, dropout=0.0)
+
+@pytest.fixture
+<span class="kw">def</span> tiny_model():
+    torch.manual_seed(0)
+    <span class="kw">return</span> GPT(TINY).eval()</pre>
+      </div>
+      <div class="code-card">
+        <h3>Causality: the model can't see the future</h3>
+        <p>If this fails, training loss will look amazing and generation will be garbage.</p>
+<pre><span class="kw">def</span> test_causality(tiny_model):
+    x = torch.randint(0, 64, (1, 16))
+    a, _ = tiny_model(x)
+    x2 = x.clone()
+    x2[0, 10] = (x2[0, 10] + 1) % 64     <span class="cm"># change token 10</span>
+    b, _ = tiny_model(x2)
+    <span class="cm"># positions 0..9 must not notice</span>
+    <span class="kw">assert</span> torch.allclose(a[:, :10], b[:, :10], atol=1e-5)
+    <span class="cm"># position 10 onward must</span>
+    <span class="kw">assert not</span> torch.allclose(a[:, 10:], b[:, 10:])</pre>
+      </div>
+      <div class="code-card">
+        <h3>Loss at init is ln(vocab)</h3>
+        <p>An untrained model should be equally unsure about every token.</p>
+<pre><span class="kw">import</span> math
+
+<span class="kw">def</span> test_init_loss(tiny_model):
+    x = torch.randint(0, 64, (8, 16))
+    y = torch.randint(0, 64, (8, 16))
+    _, loss = tiny_model(x, y)
+    <span class="cm"># ln(64) ≈ 4.16</span>
+    <span class="kw">assert</span> abs(loss.item() - math.log(64)) &lt; 0.3</pre>
+      </div>
+      <div class="code-card">
+        <h3>Overfit one batch</h3>
+        <p>If the model can't memorize 64 tokens, it can't learn billions. The single best training-loop test.</p>
+<pre><span class="kw">from</span> tests.conftest <span class="kw">import</span> TINY
+
+<span class="kw">def</span> test_overfit_one_batch():
+    torch.manual_seed(0)
+    model = GPT(TINY)
+    x = torch.randint(0, 64, (4, 16))
+    y = torch.randint(0, 64, (4, 16))
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+    <span class="kw">for</span> _ <span class="kw">in</span> range(300):
+        _, loss = model(x, y)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    <span class="kw">assert</span> loss.item() &lt; 0.5   <span class="cm"># should head toward 0</span></pre>
+      </div>
+      <div class="code-card">
+        <h3>KV cache equals a full forward pass</h3>
+        <p>Catches the classic bug of forgetting the position offset when decoding with a cache.</p>
+<pre><span class="kw">def</span> test_kv_cache_matches_full(tiny_model):
+    x = torch.randint(0, 64, (1, 12))
+    full, _ = tiny_model(x)
+    cache = tiny_model.new_kv_cache(batch_size=1)
+    steps = [tiny_model(x[:, t:t + 1], kv_cache=cache)[0]
+             <span class="kw">for</span> t <span class="kw">in</span> range(12)]
+    <span class="kw">assert</span> torch.allclose(full, torch.cat(steps, dim=1), atol=1e-4)</pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="debug">
+    <div class="section-head">
+      <span class="eyebrow">When things go wrong</span>
+      <h2>Debugging guide</h2>
+      <p class="muted">Most LLM bugs don't crash. They show up as a strange loss curve or strange text. Match the symptom, then check the likely cause.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>Likely cause</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>First loss far above ln(vocab)</td><td>Weights initialized too large</td><td>Init std 0.02; scale the residual projections down by 1/√(2·layers)</td></tr>
+          <tr><td>Loss stuck at ln(vocab)</td><td>Nothing is updating</td><td>Is <code>opt.step()</code> called? Is LR above 0? Is <code>zero_grad()</code> placed before <code>backward()</code>?</td></tr>
+          <tr><td>Loss drops to near 0 on real data</td><td>The model is cheating</td><td>Targets not shifted by one, or causal mask missing. Run <code>test_causality</code> and <code>test_loader_targets_shifted</code></td></tr>
+          <tr><td>Val loss lower than train loss</td><td>Validation data leaked into training</td><td>Re-run <code>test_train_val_disjoint</code>; check dropout is off during eval</td></tr>
+          <tr><td>Loss spikes or becomes NaN</td><td>Unstable step</td><td>Lower LR, check clipping at 1.0, use GradScaler with fp16, look for SFT samples with no assistant tokens</td></tr>
+          <tr><td>Training slower than the calculator says</td><td>GPU is waiting</td><td>Data loader too slow, <code>.item()</code> called every step, no <code>torch.compile</code>, batch too small</td></tr>
+          <tr><td>Output repeats one phrase forever</td><td>Greedy decoding or undertrained model</td><td>Use temperature 0.7–1.0 with top-p; add a repetition penalty; train longer</td></tr>
+          <tr><td>Generation differs with KV cache on</td><td>Wrong position offset in the cache</td><td><code>test_kv_cache_matches_full</code></td></tr>
+          <tr><td>Chat model never stops talking</td><td>Never learned the end token</td><td>Is <code>&lt;|end|&gt;</code> inside the assistant mask? Is it a stop token in the engine?</td></tr>
+          <tr><td>Chat model writes the user's lines too</td><td>Loss computed on user tokens</td><td><code>test_assistant_mask</code> and <code>test_labels_ignored</code></td></tr>
+          <tr><td>Strange characters in output</td><td>Decoding splits multi-byte UTF-8</td><td>Decode with <code>errors="replace"</code>; stream whole characters, not raw bytes</td></tr>
+          <tr><td>Colab run lost hours of work</td><td>Session timed out</td><td>Checkpoint every ~30 min to Google Drive; test that resume is exact</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="scoreboard">
+    <div class="section-head">
+      <span class="eyebrow">Keep score</span>
+      <h2>Results scoreboard</h2>
+      <p class="muted">Fill this in as you go. It becomes the results table in your README. The numbers here are targets and reference points, not results.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Metric</th><th>babygpt-10m</th><th>babygpt-30m</th><th>babygpt-124m-base</th><th>babygpt-124m-chat</th><th>How to measure</th></tr></thead>
+        <tbody>
+          <tr><td>Val loss</td><td class="num">target ~1.5 (chars)</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>Fixed val batches, <code>eval/val_loss.py</code></td></tr>
+          <tr><td>HellaSwag accuracy</td><td class="num">n/a</td><td class="num">—</td><td class="num">random 25%, GPT-2 small ~29%</td><td class="num">—</td><td><code>eval/hellaswag.py</code>, full val set</td></tr>
+          <tr><td>Training tokens</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>Logged by the training loop</td></tr>
+          <tr><td>Training speed (tokens/s)</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>Average after warmup, note the GPU</td></tr>
+          <tr><td>GPU hours and cost</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>Provider bill</td></tr>
+          <tr><td>Chat stop rate</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">—</td><td class="num">target ≥ 95%</td><td><code>eval/chat_suite.py</code></td></tr>
+          <tr><td>Avg human rating (1–5)</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">—</td><td class="num">—</td><td>Your ratings on the 50 prompts</td></tr>
+          <tr><td>Generation speed, CPU</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td><code>scripts/bench_generate.py</code>, cache on</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="git">
+    <div class="section-head">
+      <span class="eyebrow">Working habits</span>
+      <h2>Git workflow</h2>
+      <p class="muted">Recruiters will look at your commit history. A clean one shows you work like an engineer.</p>
+    </div>
+    <div class="git">
+      <div class="git-item"><b>One branch per phase</b><span class="muted"><code>phase-1-char-model</code>, <code>phase-2-bpe</code>… Merge to <code>main</code> through a pull request once the phase's tests pass in CI.</span></div>
+      <div class="git-item"><b>Tag every gate</b><span class="muted"><code>v0.1-char</code> through <code>v1.0</code>. Anyone can check out the exact code behind each result.</span></div>
+      <div class="git-item"><b>Small commits, real messages</b><span class="muted">"Add KV cache with position offset" beats "update". Commit tests together with the code they test.</span></div>
+      <div class="git-item"><b>Log every run</b><span class="muted">Link each W&amp;B run to its config file and git commit, so every number in the README can be traced to its source.</span></div>
+    </div>
+  </section>
+
+  <footer>BabyGPT build plan · 28 Nov 2026 · saved in Documents/projects/BabyGPT/docs</footer>
+</div>
+
+<script>
+(function () {
+  var phases = [
+    { weeks: 'Week 1', title: 'Project skeleton and CI',
+      goal: 'A repo where every later piece has a home, and tests run automatically on every push.',
+      files: [
+        ['pyproject.toml', 'torch, numpy, regex, datasets, pyyaml, tqdm, wandb; dev: pytest, hypothesis, ruff'],
+        ['babygpt/config.py', 'Dataclasses for model and training settings, loaded from YAML'],
+        ['babygpt/utils.py', 'set_seed() and pick_device() (CUDA, then Apple MPS, then CPU)'],
+        ['tests/conftest.py', 'The shared tiny-model fixture'],
+        ['Makefile', 'make test, make lint, make train CONFIG=…'],
+        ['.github/workflows/ci.yml', 'Runs ruff and pytest on CPU for every push']
+      ],
+      tests: [
+        ['test_config_loads', 'Every YAML in configs/ parses into a valid config'],
+        ['test_config_rejects_bad', 'd_model not divisible by n_head raises a clear error'],
+        ['test_seed_is_deterministic', 'Two runs after set_seed(0) give identical random tensors']
+      ],
+      checks: ['Add data/, out/ and *.pt to .gitignore before the first commit', 'Add the CI badge to the README'],
+      gate: 'make test and make lint pass on your laptop, and the CI badge is green on GitHub.',
+      cmd: 'pip install -e ".[dev]"\nmake test\nmake lint' },
+
+    { weeks: 'Weeks 2–4', title: 'Character-level BabyGPT',
+      goal: 'The full model and training loop, proven correct on a tiny dataset before anything gets expensive.',
+      files: [
+        ['babygpt/tokenizer/char.py', 'CharTokenizer: fit, encode, decode'],
+        ['babygpt/data/prepare_shakespeare.py', 'Download, split 90/10, write train.bin and val.bin'],
+        ['babygpt/data/loader.py', 'get_batch(): random offsets, y is x shifted by one'],
+        ['babygpt/model/attention.py', 'Hand-written attention, plus the fused PyTorch path behind a flag'],
+        ['babygpt/model/gpt.py', 'Embeddings, blocks, final LayerNorm, tied output head, init std 0.02'],
+        ['babygpt/train/pretrain.py', 'Minimal loop: AdamW, eval every N steps, save samples'],
+        ['babygpt/inference/sampling.py', 'generate() with temperature and top-k']
+      ],
+      tests: [
+        ['test_char_roundtrip', 'decode(encode(s)) == s'],
+        ['test_loader_targets_shifted', 'y[:, :-1] equals x[:, 1:]'],
+        ['test_forward_shapes', 'Logits are (B, T, vocab) and the loss is a scalar'],
+        ['test_param_count', 'Matches the formula: 12·layers·d² + vocab·d + position and norm terms'],
+        ['test_weight_tying', 'Output head and token embedding are the same tensor'],
+        ['test_manual_attention_matches_fused', 'Both attention paths agree within 1e-5'],
+        ['test_causality', 'Changing token t never changes logits before t'],
+        ['test_init_loss', 'Untrained loss ≈ ln(vocab), within 0.3'],
+        ['test_gradients_flow', 'Every parameter gets a finite, non-zero gradient'],
+        ['test_overfit_one_batch', '300 steps on one batch drive the loss toward 0'],
+        ['test_generate_length', 'generate(n) adds exactly n valid token ids']
+      ],
+      checks: ['Plot train and val loss: both fall and stay close together', 'Character-level val loss reaches about 1.5', 'Read samples at steps 0, 1k and 5k: noise, then word shapes, then Shakespeare-like lines'],
+      gate: 'All tests pass and reports/shakespeare.md has the loss plot and samples. Tag v0.1-char.',
+      cmd: 'python -m babygpt.data.prepare_shakespeare\npython -m babygpt.train.pretrain --config configs/shakespeare_char.yaml\npython -m babygpt.sample --ckpt out/shakespeare/latest.pt' },
+
+    { weeks: 'Week 5', title: 'BPE tokenizer',
+      goal: 'A byte-level BPE tokenizer you wrote, trained on your data.',
+      files: [
+        ['babygpt/tokenizer/bpe.py', 'train(), encode(), decode(), save() and load() as JSON'],
+        ['babygpt/tokenizer/special.py', '<|bos|>, <|user|>, <|assistant|>, <|end|> and their ids'],
+        ['babygpt/tokenizer/train.py', 'Command line tool to train a vocab on a text sample']
+      ],
+      tests: [
+        ['test_roundtrip_cases', 'ASCII, emoji, Hindi, code, tabs and newlines, and the empty string all round-trip'],
+        ['test_roundtrip_property', 'Hypothesis generates random Unicode strings; every one round-trips'],
+        ['test_textbook_example', '"aaabdaaabac" with 3 merges encodes to 5 tokens'],
+        ['test_vocab_size', 'Number of merges = vocab size − 256 − special tokens'],
+        ['test_special_tokens_atomic', '"<|end|>" encodes to a single id when special tokens are allowed'],
+        ['test_special_tokens_not_injectable', 'The same text typed by a user encodes as plain text'],
+        ['test_save_load_identical', 'A reloaded tokenizer produces identical ids']
+      ],
+      checks: ['Report bytes per token on held-out text, next to tiktoken\'s GPT-2 tokenizer', 'Read the 50 longest learned tokens: they should be common words and word pieces'],
+      gate: 'Tests pass, tokenizers/bpe8k.json and bpe32k.json are saved, and compression numbers are in reports/tokenizer.md. Tag v0.2-bpe.',
+      cmd: 'python -m babygpt.tokenizer.train --input data/sample.txt --vocab 8192 --out tokenizers/bpe8k.json\npytest tests/test_tokenizer.py -v' },
+
+    { weeks: 'Week 6', title: 'Data pipeline',
+      goal: 'Billions of tokens on disk, ready to stream into training.',
+      files: [
+        ['babygpt/data/prepare_tinystories.py', 'Download, tokenize, write shards'],
+        ['babygpt/data/prepare_fineweb.py', 'Stream the FineWeb-Edu sample, tokenize with multiprocessing'],
+        ['babygpt/data/shards.py', '~100M-token uint16 shards plus metadata (token count, tokenizer hash)'],
+        ['babygpt/data/loader.py', 'ShardedLoader that crosses shard boundaries'],
+        ['scripts/peek_batch.py', 'Decode a random batch back to text']
+      ],
+      tests: [
+        ['test_shard_roundtrip', 'Tokens written equal tokens read back'],
+        ['test_uint16_overflow_raises', 'An id of 65,536 or more fails loudly instead of wrapping around'],
+        ['test_bos_between_documents', 'Every document starts with <|bos|>'],
+        ['test_train_val_disjoint', 'No document hash appears in both splits'],
+        ['test_loader_crosses_shards', 'A batch spanning two shards is correct'],
+        ['test_tokenizer_hash_check', 'Loading shards made with a different tokenizer raises an error']
+      ],
+      checks: ['Peek at 5 random batches: real text with sensible document boundaries', 'Benchmark loader tokens per second; it must be well above training speed'],
+      gate: 'TinyStories and ~3B FineWeb-Edu tokens are on disk with metadata, and tests pass. Tag v0.3-data.',
+      cmd: 'python -m babygpt.data.prepare_fineweb --tokenizer tokenizers/bpe32k.json --tokens 3e9 --workers 8\npython scripts/peek_batch.py --data data/fineweb' },
+
+    { weeks: 'Weeks 7–9', title: 'Pretraining',
+      goal: 'A base model trained on real web text.',
+      files: [
+        ['babygpt/train/schedule.py', 'Warmup + cosine learning rate'],
+        ['babygpt/train/optim.py', 'AdamW with weight decay on 2D weights only'],
+        ['babygpt/train/checkpoint.py', 'Save and resume model, optimizer, step, RNG states and config'],
+        ['babygpt/train/pretrain.py', 'Grad accumulation, autocast, GradScaler for fp16, clipping, torch.compile, W&B'],
+        ['babygpt/eval/val_loss.py', 'Fixed validation batches so numbers are comparable across runs'],
+        ['babygpt/eval/hellaswag.py', 'Score each ending by average loss on its tokens; pick the lowest']
+      ],
+      tests: [
+        ['test_lr_schedule', 'Starts low, peaks at the end of warmup, ends at the minimum, never rises after warmup'],
+        ['test_decay_groups', 'Every parameter is in exactly one group; 2D weights decay, biases and norms don\'t'],
+        ['test_grad_accumulation_equivalence', '4 micro-batches of 2 give the same gradients as one batch of 8'],
+        ['test_checkpoint_resume_exact', '20 straight steps = 10 steps, save, load, 10 more steps'],
+        ['test_bf16_step', 'GPU only: one mixed-precision step gives a finite loss (skipped on CPU)'],
+        ['test_hellaswag_toy', 'On a toy item the model memorized, the scorer picks the right ending']
+      ],
+      checks: ['First logged loss ≈ ln(vocab): about 10.4 for a 32k vocab', 'Run 50 steps on the rented GPU before the real run; compare tokens/s with the calculator', 'Watch gradient norm; spikes mean lower the LR', 'Scaling ladder: 124M must beat 30M val loss at the same tokens, or something is wrong', 'HellaSwag every few thousand steps: above 25%, stretch goal ~29%', 'Checkpoint every ~30 minutes'],
+      gate: 'babygpt-124m-base is saved, with loss curves and HellaSwag in W&B and reports/pretrain.md. Tag v0.4-base.',
+      cmd: 'python -m babygpt.train.pretrain --config configs/fineweb_124m.yaml --max_steps 50   # dry run\ntorchrun --nproc_per_node=1 -m babygpt.train.pretrain --config configs/fineweb_124m.yaml\npython -m babygpt.eval.hellaswag --ckpt out/124m/latest.pt' },
+
+    { weeks: 'Weeks 10–11', title: 'Chat fine-tuning (SFT)',
+      goal: 'Turn the base model, which only continues text, into an assistant that answers.',
+      files: [
+        ['babygpt/data/chat_format.py', 'Render a conversation to token ids plus an assistant mask'],
+        ['babygpt/data/prepare_sft.py', 'Mix SmolTalk, oasst1 and Dolly into train and val sets'],
+        ['babygpt/train/sft.py', 'Loss on assistant tokens only, low LR, 1–3 epochs'],
+        ['evals/chat_prompts.jsonl', '50 fixed prompts: greetings, facts, instructions, multi-turn, unsafe requests'],
+        ['babygpt/eval/chat_suite.py', 'Runs the prompts, computes automatic checks, writes a CSV for your ratings']
+      ],
+      tests: [
+        ['test_render_exact', 'A sample conversation decodes to the exact expected template string'],
+        ['test_assistant_mask', 'Mask is 1 only on assistant reply tokens and their <|end|>'],
+        ['test_labels_ignored', 'Labels are −100 wherever the mask is 0'],
+        ['test_drop_empty_samples', 'Samples with no assistant tokens after truncation are dropped (otherwise the loss is NaN)'],
+        ['test_user_text_no_special', '"<|assistant|>" typed by a user stays plain text'],
+        ['test_sft_overfit_one_chat', 'The model can memorize a single conversation']
+      ],
+      checks: ['Stop rate: replies that end with <|end|> before the length limit; target 95% or more', 'Replies never contain <|user|> text', 'Rate 50 replies 1–5, base vs chat, in a spreadsheet', 'Held-out chat val loss falls and doesn\'t climb back up (overfitting)'],
+      gate: 'babygpt-124m-chat meets the chat suite targets, with results in evals/results/. Tag v0.5-chat.',
+      cmd: 'python -m babygpt.train.sft --config configs/sft_124m.yaml\npython -m babygpt.eval.chat_suite --ckpt out/sft/latest.pt --compare out/124m/latest.pt' },
+
+    { weeks: 'Week 12', title: 'Inference engine',
+      goal: 'Fast, streaming generation that you wrote yourself.',
+      files: [
+        ['babygpt/inference/kv_cache.py', 'Per-layer key and value tensors with a position offset'],
+        ['babygpt/inference/engine.py', 'Process the prompt, then decode one token at a time; yield each token with its top-5 alternatives'],
+        ['babygpt/inference/sampling.py', 'Temperature, top-k, top-p, repetition penalty, stop tokens'],
+        ['scripts/bench_generate.py', 'Tokens/s table: cache on and off, CPU and GPU, short and long prompts']
+      ],
+      tests: [
+        ['test_kv_cache_matches_full', 'Cached step-by-step logits equal a full forward pass (1e-4)'],
+        ['test_greedy_same_with_cache', 'Greedy output is identical with and without the cache'],
+        ['test_temperature_zero_is_greedy', 'Temperature 0 always picks the most likely token'],
+        ['test_top_k_respected', '1,000 samples never leave the top-k set'],
+        ['test_top_p_respected', 'Samples stay inside the nucleus; a tiny p equals greedy'],
+        ['test_stop_token', 'Generation stops at <|end|> and doesn\'t return it'],
+        ['test_context_overflow', 'Prompts longer than the context are trimmed, not crashed'],
+        ['test_top5_probs_valid', 'Sorted, each between 0 and 1, summing to at most 1']
+      ],
+      checks: ['Measure the KV cache speed-up; it should grow with sequence length', 'Replies stream on a laptop CPU at reading speed'],
+      gate: 'Engine tests pass and the benchmark table is in reports/inference.md. Tag v0.6-engine.',
+      cmd: 'pytest tests/test_kv_cache.py tests/test_sampling.py -v\npython scripts/bench_generate.py --ckpt out/sft/latest.pt --device cpu' },
+
+    { weeks: 'Weeks 13–14', title: 'The chat app',
+      goal: 'A polished web app on top of your own model.',
+      files: [
+        ['server/app.py', 'FastAPI: GET /health, GET /models, POST /chat (SSE stream), conversation routes'],
+        ['server/schemas.py', 'Request models with limits: temperature 0–2, max_tokens up to 512'],
+        ['server/db.py', 'SQLite tables: users, conversations, messages'],
+        ['server/ratelimit.py', 'Per-IP limit for the public demo'],
+        ['web/', 'Next.js: sidebar, streaming chat, markdown, stop and regenerate, settings, token inspector, comparison view']
+      ],
+      tests: [
+        ['test_health', 'GET /health returns 200 with the loaded model name'],
+        ['test_chat_streams', 'POST /chat returns SSE "data:" events ending in [DONE]'],
+        ['test_invalid_params_422', 'Temperature −1, max_tokens 10,000 or an empty message are rejected'],
+        ['test_long_input_handled', 'A 50,000-character message is trimmed, not a crash'],
+        ['test_conversation_saved', 'After a chat, its messages are in the database'],
+        ['test_rate_limit_429', 'Requests over the limit get a 429'],
+        ['web component tests', 'Vitest + Testing Library: messages and markdown render correctly'],
+        ['web end-to-end (Playwright)', 'Type "Hello", tokens stream in, Stop halts it, reload keeps the chat in the sidebar']
+      ],
+      checks: ['Server tests load a tiny random-weight model, so CI never needs the real checkpoint', 'Load test with Locust: 10 users; record p95 time to first token'],
+      gate: 'Backend and Playwright tests are green in CI, and a friend can chat with it locally without help. Tag v0.7-app.',
+      cmd: 'uvicorn server.app:app --reload\ncd web && npm run dev\nnpx playwright test' },
+
+    { weeks: 'Weeks 15–16', title: 'Ship it',
+      goal: 'A live demo anyone can try, and results anyone can check.',
+      files: [
+        ['Dockerfile', 'CPU image with the server and the chat checkpoint'],
+        ['scripts/smoke_test.sh', 'Calls /health and one /chat request against any URL'],
+        ['scripts/make_report.py', 'Builds the README results table from evals/results/*.json'],
+        ['MODEL_CARD.md', 'Data, size, training compute, evals, limitations'],
+        ['.github/workflows/ci.yml', 'Add the Docker build and Playwright on pull requests']
+      ],
+      tests: [
+        ['docker smoke test', 'CI builds the image, runs it, and the smoke test passes'],
+        ['post-deploy smoke test', 'smoke_test.sh passes against the live URL'],
+        ['reproduce check', 'A fresh clone runs the Shakespeare stage end to end using only the README']
+      ],
+      checks: ['Model and tokenizer published on Hugging Face Hub with the model card', 'README has the demo link and GIF, pipeline diagram, results table and reproduce commands'],
+      gate: 'The live demo works for someone who has never seen the project. Tag v1.0.',
+      cmd: 'docker build -t babygpt-api .\ndocker run -p 8000:8000 babygpt-api\n./scripts/smoke_test.sh http://localhost:8000' }
+  ];
+
+  var KEY = 'babygpt-build-plan-v1';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  var host = document.getElementById('phases');
+  var html = '', totalTests = 0;
+  phases.forEach(function (ph, i) {
+    totalTests += ph.tests.length;
+    var files = ph.files.map(function (f) { return '<li><code>' + esc(f[0]) + '</code><span>' + esc(f[1]) + '</span></li>'; }).join('');
+    var tests = ph.tests.map(function (t, j) {
+      var id = 'test-' + i + '-' + j;
+      return '<li><label for="' + id + '"><input type="checkbox" id="' + id + '" data-phase="' + i + '"' + (state[id] ? ' checked' : '') + '><span class="t"><code>' + esc(t[0]) + '</code><span>' + esc(t[1]) + '</span></span></label></li>';
+    }).join('');
+    var checks = ph.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('');
+    html += '<article class="phase" id="phase-' + i + '">' +
+      '<div class="phase-head"><span class="phase-num">' + i + '</span>' +
+        '<div class="phase-title"><span class="phase-weeks">' + esc(ph.weeks) + '</span><h3>' + esc(ph.title) + '</h3></div>' +
+        '<span class="phase-count" id="count-' + i + '"></span></div>' +
+      '<p class="phase-goal">' + esc(ph.goal) + '</p>' +
+      '<div class="phase-cols">' +
+        '<div><div class="label">Files to write</div><ul class="files">' + files + '</ul></div>' +
+        '<div><div class="label">Tests to pass</div><ul class="tests">' + tests + '</ul></div>' +
+      '</div>' +
+      '<div class="bottom">' +
+        '<div><div class="label">Sanity checks and evals</div><ul class="checks">' + checks + '</ul></div>' +
+        '<div style="display:flex;flex-direction:column;gap:12px;min-width:0"><div class="gate"><b>Move on when:</b> ' + esc(ph.gate) + '</div>' +
+        '<div class="cmd"><div class="label">Commands</div><pre>' + esc(ph.cmd) + '</pre></div></div>' +
+      '</div></article>';
+  });
+  host.innerHTML = html;
+  document.getElementById('fact-tests').textContent = totalTests + ' tests';
+
+  function refresh() {
+    var total = 0, done = 0;
+    phases.forEach(function (ph, i) {
+      var boxes = host.querySelectorAll('input[data-phase="' + i + '"]');
+      var c = 0;
+      boxes.forEach(function (b) { if (b.checked) c++; });
+      total += boxes.length; done += c;
+      document.getElementById('count-' + i).textContent = c + ' / ' + boxes.length + ' passing';
+      document.getElementById('phase-' + i).classList.toggle('complete', c === boxes.length);
+    });
+    document.getElementById('bar-fill').style.width = (total ? (done / total) * 100 : 0) + '%';
+    document.getElementById('progress-label').textContent = done + ' / ' + total + ' tests passing';
+  }
+  host.addEventListener('change', function (e) {
+    if (e.target && e.target.type === 'checkbox') {
+      if (e.target.checked) state[e.target.id] = 1; else delete state[e.target.id];
+      save(); refresh();
+    }
+  });
+  var resetBtn = document.getElementById('reset'), armed = false, timer = null;
+  resetBtn.addEventListener('click', function () {
+    if (!armed) {
+      armed = true; resetBtn.textContent = 'Click again to clear';
+      timer = setTimeout(function () { armed = false; resetBtn.textContent = 'Clear ticks'; }, 3000);
+      return;
+    }
+    clearTimeout(timer); armed = false; resetBtn.textContent = 'Clear ticks';
+    state = {}; save();
+    host.querySelectorAll('input[type="checkbox"]').forEach(function (b) { b.checked = false; });
+    refresh();
+  });
+  refresh();
+})();
+</script>

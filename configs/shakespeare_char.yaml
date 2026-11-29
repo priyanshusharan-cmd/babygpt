@@ -1,0 +1,28 @@
+# Phase 1: ~10.7M-parameter character-level model on TinyShakespeare.
+# Runs on a laptop or a free Colab T4 in minutes. Target: val loss around 1.5.
+model:
+  vocab_size: 65        # distinct characters in TinyShakespeare
+  block_size: 256
+  n_layer: 6
+  n_head: 6
+  d_model: 384
+  dropout: 0.2          # small dataset, so regularize
+
+train:
+  dataset: shakespeare_char
+  out_dir: out/shakespeare
+  batch_size: 64
+  grad_accum_steps: 1
+  max_steps: 5000
+  lr: 0.001
+  min_lr: 0.0001
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  eval_steps: 200
+  log_interval: 10
+  seed: 1337
+  device: auto
+  dtype: auto
+  compile: false

@@ -1,0 +1,28 @@
+# Phase 4 main run: ~124M-parameter model (GPT-2 small shape) on FineWeb-Edu.
+# Rented A100-class GPU. About 2.5B tokens at 524,288 tokens per step.
+model:
+  vocab_size: 32768     # your 32k BPE vocab
+  block_size: 1024
+  n_layer: 12
+  n_head: 12
+  d_model: 768
+  dropout: 0.0
+
+train:
+  dataset: fineweb_edu
+  out_dir: out/124m
+  batch_size: 16
+  grad_accum_steps: 32  # 16 x 32 x 1024 = 524,288 tokens per step
+  max_steps: 4800
+  lr: 0.0006
+  min_lr: 0.00006
+  warmup_steps: 300
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  eval_steps: 50
+  log_interval: 10
+  seed: 1337
+  device: cuda          # fail loudly if the GPU isn't there
+  dtype: bfloat16
+  compile: true

@@ -1,0 +1,20 @@
+# Chat fine-tuning of the 42M base model on SmolTalk conversations.
+# The model shape comes from the base checkpoint (--init); only the train section is used here.
+train:
+  dataset: sft
+  out_dir: out/sft_42m
+  batch_size: 32
+  grad_accum_steps: 1
+  max_steps: 3000
+  lr: 0.0003
+  min_lr: 0.00003
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 500
+  eval_steps: 20
+  log_interval: 50
+  seed: 1337
+  device: cuda
+  dtype: auto
+  compile: false

@@ -1,0 +1,29 @@
+# Overnight free-Colab run: ~42M-parameter BabyGPT on FineWeb-Edu with the 32k BPE vocab.
+# Sized for a T4 (16 GB): 4,000 steps x 65,536 tokens = 262M tokens, roughly 2-3 hours.
+# The 124M run (fineweb_124m.yaml) needs a faster rented GPU.
+model:
+  vocab_size: 32768
+  block_size: 512
+  n_layer: 8
+  n_head: 8
+  d_model: 512
+  dropout: 0.0
+
+train:
+  dataset: fineweb_edu
+  out_dir: out/42m
+  batch_size: 16
+  grad_accum_steps: 8   # 16 x 8 x 512 = 65,536 tokens per step
+  max_steps: 4000
+  lr: 0.001
+  min_lr: 0.0001
+  warmup_steps: 200
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  eval_steps: 20
+  log_interval: 25
+  seed: 1337
+  device: cuda
+  dtype: auto           # float16 on a T4
+  compile: false        # unattended run: favour reliability over the extra speed
