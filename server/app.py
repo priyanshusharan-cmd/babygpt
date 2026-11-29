@@ -41,7 +41,7 @@ class ChatRequest(BaseModel):
     message: str = Field("", max_length=200_000)
     conversation_id: str | None = None
     regenerate: bool = False
-    temperature: float = Field(0.7, ge=0.0, le=2.0)
+    temperature: float = Field(0.4, ge=0.0, le=2.0)
     top_p: float = Field(0.95, gt=0.0, le=1.0)
     max_tokens: int = Field(256, ge=1, le=512)
     reasoning: bool = False  # ask the model to think step by step first

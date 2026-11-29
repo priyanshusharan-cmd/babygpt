@@ -162,6 +162,20 @@ def test_generate_stops_at_stop_id(tiny_model):
     assert np.isscalar(greedy_next)
 
 
+def test_long_chats_keep_whole_turns(tok):
+    first = [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello there!"}]
+    long_chat = [
+        *first,
+        {"role": "user", "content": "More"},
+        {"role": "assistant", "content": "x " * 60},
+    ]
+    short_ids, _ = render_conversation(first, tok, max_len=40)
+    ids, mask = render_conversation(long_chat, tok, max_len=40, whole_turns=True)
+    assert ids == short_ids  # kept the first exchange, dropped the reply that didn't fit
+    assert ids[-1] == tok.special_tokens["<|end|>"] and mask[-1] == 1
+    assert render_conversation(long_chat[2:], tok, max_len=10, whole_turns=True) is None
+
+
 def test_long_chats_are_dropped_not_cut(tok, tmp_path):
     long_reply = [CHAT[0], {"role": "assistant", "content": "Hello! " * 40}]
     meta = prepare([CHAT, long_reply], tok, tmp_path, max_len=20, val_percent=0)
