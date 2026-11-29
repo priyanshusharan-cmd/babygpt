@@ -10,6 +10,7 @@ import argparse
 from typing import Any
 
 from babygpt.data.chat_format import render_prompt
+from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.inference.engine import Engine
 from babygpt.inference.tools import calculator_hook
 from babygpt.model.gpt import GPT
@@ -82,7 +83,13 @@ def main(argv: list[str] | None = None) -> None:
         if not text:
             continue
         history.append({"role": "user", "content": text})
-        answer, _ = reply(model, tok, history, temperature=args.temperature, repetition_penalty=1.1)
+        answer, _ = reply(
+            model,
+            tok,
+            [{"role": "system", "content": SYSTEM_PROMPT}, *history],
+            temperature=args.temperature,
+            repetition_penalty=1.1,
+        )
         history.append({"role": "assistant", "content": answer})
         print(f"babygpt> {answer}\n")
 

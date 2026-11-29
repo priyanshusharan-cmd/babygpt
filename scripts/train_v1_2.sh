@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BabyGPT v1.2.0: knowledge. Continued pretraining on Wikipedia + FineWeb-Edu from the
 # v1.0.0 base, then chat fine-tuning with factual Q&A, "I don't know" and the calculator.
-#   bash scripts/train_v1_2.sh        # from the repo root, on GPUs (~5.5 hours on 2x T4)
+#   bash scripts/train_v1_2.sh        # from the repo root, on GPUs (~9 hours on 2x T4)
 # Steps are skipped when their output exists; pretraining resumes after an interruption.
 set -euo pipefail
 export PYTHONUNBUFFERED=1
@@ -20,22 +20,22 @@ echo "== $(date) | 1/6 earlier models from the GitHub releases"
 [ -f out/v1.1.0/chat.pt ] || curl -sSfL -o out/v1.1.0/chat.pt \
   "$REL/v1.1.0/babygpt-v1.1.0-chat.pt" || rm -f out/v1.1.0/chat.pt
 
-echo "== $(date) | 2/6 knowledge data: ~1.2B tokens (Wikipedia 50%, FineWeb-Edu 40%, Simple Wikipedia x2 10%)"
+echo "== $(date) | 2/6 knowledge data: ~2.0B tokens (Wikipedia 62%, FineWeb-Edu 32%, Simple Wikipedia x2 6%)"
 if [ ! -f data/knowledge_v1_2/meta.json ]; then
   python -m babygpt.data.prepare_tokens \
-    --dataset wikipedia:0.5,fineweb-edu:0.4,simple-wikipedia*2:0.1 \
-    --skip fineweb-edu=1000000 --min-chars wikipedia=2000 --max-tokens 1.21e9 \
+    --dataset wikipedia:0.62,fineweb-edu:0.32,simple-wikipedia*2:0.06 \
+    --skip fineweb-edu=1000000 --min-chars wikipedia=2000 --max-tokens 2.01e9 \
     --tokenizer tokenizers/bpe32k.json --out data/knowledge_v1_2 --workers "$(nproc)"
 fi
 
-echo "== $(date) | 3/6 continued pretraining (18,300 steps)"
+echo "== $(date) | 3/6 continued pretraining (30,600 steps)"
 train -m babygpt.train.pretrain --config configs/v1.2.0/pretrain.yaml \
   --init out/v1.0.0/base.pt --out-dir "$OUT/base" --resume
 
-echo "== $(date) | 4/6 fine-tuning data: chats + factual Q&A + identity/unknowns + 40K maths/calculator"
+echo "== $(date) | 4/6 fine-tuning data: ~260K real chats + 40K factual Q&A + 6K persona chats + 40K maths"
 if [ ! -f data/sft_v1_2/meta.json ]; then
   python -m babygpt.data.reasoning --tokenizer tokenizers/bpe32k.json --out data/sft_v1_2 \
-    --maths 40000 --chat 170000 --identity 20000 --qa 40000
+    --maths 40000 --chat 300000 --identity 6000 --qa 40000
 fi
 
 echo "== $(date) | 5/6 fine-tuning"

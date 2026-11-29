@@ -202,6 +202,7 @@ def run(model, tok, base: bool = False) -> dict:
     import torch
 
     from babygpt.chat import reply
+    from babygpt.data.identity import SYSTEM_PROMPT
     from babygpt.inference.engine import Engine
     from babygpt.tokenizer.load import start_ids
 
@@ -215,7 +216,14 @@ def run(model, tok, base: bool = False) -> dict:
         else:
             with torch.no_grad():
                 answer, _ = reply(
-                    model, tok, [{"role": "user", "content": question}], 48, temperature=0
+                    model,
+                    tok,
+                    [
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": question},
+                    ],
+                    48,
+                    temperature=0,
                 )
         results.append(
             {"subject": subject, "answer": answer, "correct": is_correct(answer, accepted)}

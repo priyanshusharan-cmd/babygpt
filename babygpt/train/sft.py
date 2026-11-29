@@ -24,6 +24,7 @@ import torch
 
 from babygpt.chat import reply
 from babygpt.config import Config, config_from_dict, load_config
+from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.data.prepare_sft import load_chat_data
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
@@ -113,7 +114,12 @@ def finetune(
         with (out_dir / "samples.txt").open("a") as f:
             f.write(f"===== step {step} | chat val {va:.4f} =====\n")
             for p in SAMPLE_PROMPTS:
-                answer, _ = reply(model, tok, [{"role": "user", "content": p}], 120)
+                answer, _ = reply(
+                    model,
+                    tok,
+                    [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": p}],
+                    120,
+                )
                 f.write(f"user: {p}\nbabygpt: {answer}\n\n")
         is_best = va < best_val
         log(f"step {step:>5} | chat val {va:.4f}" + (" | new best" if is_best else ""))

@@ -1,13 +1,13 @@
-# BabyGPT v1.2.0 fine-tuning, on the v1.2.0 knowledge base model. Same chat-first idea as v1.1.0,
-# plus 40K short-answer factual questions, "I don't know" answers and calculator maths.
-# Mix: ~150K chats, 40K factual Q&A, 20K identity/facts/unknowns/refusals, 40K maths
-# (v1.1.0 had only 15K maths and its step-by-step accuracy fell from 93% to 18%).
+# BabyGPT v1.2.0 fine-tuning on the v1.2.0 knowledge base model. Mostly real, varied
+# conversations, so it learns to answer in its own words: ~260K SmolTalk chats, 40K real
+# factual questions (Natural Questions, TriviaQA), 6K persona chats that teach it to use its
+# system prompt (identity), 40K maths with a calculator. No hand-written fact lists.
 train:
   dataset: sft_v1_2
   out_dir: out/v1.2.0/chat
   batch_size: 32
   grad_accum_steps: 1
-  max_steps: 7000
+  max_steps: 9000
   lr: 0.0003
   min_lr: 0.00003
   warmup_steps: 100

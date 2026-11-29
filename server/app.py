@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from babygpt.data.chat_format import render_prompt
+from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.data.reasoning import SYSTEM_THINK
 from babygpt.inference.engine import Engine
 from babygpt.inference.tools import calculator_hook
@@ -134,8 +135,10 @@ def create_app(
                 conv_id = store.create_conversation(text)["id"]
             store.add_message(conv_id, "user", text)
         history = store.messages(conv_id)
-        if req.reasoning:  # the instruction is added to the prompt, not saved in the chat
-            history = [{"role": "system", "content": SYSTEM_THINK}, *history]
+        # The system prompt is added to the prompt, not saved in the chat. Reasoning mode uses
+        # the step-by-step instruction it was trained with; normal chat tells BabyGPT who it is.
+        system = SYSTEM_THINK if req.reasoning else SYSTEM_PROMPT
+        history = [{"role": "system", "content": system}, *history]
         prompt = render_prompt(history, tok)
 
         calc = calculator_hook(tok)
