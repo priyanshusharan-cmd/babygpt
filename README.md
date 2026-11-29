@@ -56,6 +56,29 @@ Download `out/sft_42m/best.pt` from Google Drive (`My Drive/BabyGPT/out/sft_42m/
 The web app streams replies token by token, keeps chat history, and lets you hover any word
 to see BabyGPT's other top choices and their probabilities.
 
+## Reasoning mode
+
+BabyGPT can think step by step before answering, the way reasoning models do:
+
+```
+<think>
+Work out 859 + 914 column by column from the right.
+ones: 9 + 4 = 13, write 3, carry 1
+tens: 5 + 1 + 1 = 7, write 7
+hundreds: 8 + 9 = 17, write 7, carry 1
+thousands: write the carried 1
+So 859 + 914 = 1773.
+</think>
+The answer is 1773.
+```
+
+It is fine-tuned on unlimited, always-correct worked solutions (addition with carries,
+subtraction with borrows, multiplication by place value, word problems) mixed with general
+chat. `python -m babygpt.eval.reasoning_eval` measures accuracy on unseen problems with and
+without thinking. In the web app, tick **Reasoning** and the thinking appears as a collapsible
+block. Training: open [`notebooks/colab_reasoning.ipynb`](notebooks/colab_reasoning.ipynb) in
+Colab and Run all (it also continues pretraining on ~200M fresh tokens first).
+
 ## Train it yourself
 
 ```bash

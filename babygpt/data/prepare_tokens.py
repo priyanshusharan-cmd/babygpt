@@ -132,6 +132,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--shard-size", type=float, default=1e8)
     parser.add_argument("--max-tokens", type=float, default=None)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--skip-docs", type=int, default=0, help="skip documents already used")
     args = parser.parse_args(argv)
 
     if args.input:
@@ -140,6 +141,10 @@ def main(argv: list[str] | None = None) -> None:
         from babygpt.data.download_text import stream_docs
 
         docs = stream_docs(args.dataset)
+    if args.skip_docs:
+        from itertools import islice
+
+        docs = islice(docs, args.skip_docs, None)
     meta = prepare(
         docs,
         Path(args.tokenizer),

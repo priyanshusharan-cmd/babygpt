@@ -76,11 +76,14 @@ def train(
     log: Callable[[str], Any] = print,
     resume: bool = False,
     stop_at: int | None = None,
+    init: Path | None = None,
 ) -> dict:
     """Run pretraining. ``resume`` continues from out_dir/latest.pt if it exists.
 
-    ``stop_at`` ends the run early at that step (after its checkpoint), which simulates a
-    disconnect in tests and lets you split a long run across sessions.
+    ``init`` starts from another checkpoint's weights (fresh optimizer and schedule), for
+    continued pretraining on new data. ``stop_at`` ends the run early at that step (after
+    its checkpoint), which simulates a disconnect in tests and lets you split a long run
+    across sessions.
     """
     tc, mc = cfg.train, cfg.model
     set_seed(tc.seed)
@@ -105,6 +108,9 @@ def train(
     latest, best = out_dir / "latest.pt", out_dir / "best.pt"
 
     start_step, best_val = 0, math.inf
+    if init is not None and not (resume and latest.exists()):
+        model.load_state_dict(checkpoint.load(init, device)["model"])
+        log(f"initialised weights from {init}")
     if resume and latest.exists():
         state = checkpoint.load(latest, device)
         model.load_state_dict(state["model"])
@@ -238,12 +244,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"])
     parser.add_argument("--out-dir", dest="out_dir")
     parser.add_argument("--resume", action="store_true", help="continue from out_dir/latest.pt")
+    parser.add_argument(
+        "--init", help="start from this checkpoint's weights (continued pretraining)"
+    )
     args = parser.parse_args(argv)
 
     cfg = config_with_overrides(
         args.config, max_steps=args.max_steps, device=args.device, out_dir=args.out_dir
     )
-    result = train(cfg, Path(args.data_dir), resume=args.resume)
+    result = train(cfg, Path(args.data_dir), resume=args.resume, init=args.init)
     print(f"done | best val loss {result['best_val_loss']:.4f} | best weights {out_best(cfg)}")
 
 

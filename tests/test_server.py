@@ -119,3 +119,10 @@ def test_unknown_conversation_404(client):
 def test_rate_limit_429(client):
     codes = [chat(client, message="hi").status_code for _ in range(6)]
     assert codes[:5] == [200] * 5 and codes[5] == 429
+
+
+def test_reasoning_mode_is_not_saved_in_history(client):
+    done = events(chat(client, message="What is 2 + 3?", reasoning=True))[-2]
+    msgs = client.get(f"/api/conversations/{done['conversation_id']}").json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+    assert msgs[0]["content"] == "What is 2 + 3?"

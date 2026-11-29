@@ -51,6 +51,8 @@
   #tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; z-index: 10; min-width: 180px; }
   #tip div { display: flex; justify-content: space-between; gap: 12px; font-family: ui-monospace, Menlo, monospace; }
   #tip .chosen { color: var(--accent); font-weight: 600; }
+  details.think { border-left: 3px solid var(--line); padding: 2px 10px; margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+  details.think summary { cursor: pointer; color: var(--accent); }
   .note { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 8px; }
   @media (max-width: 720px) { body { grid-template-columns: 1fr; } aside { display: none; } }
 </style>
@@ -62,6 +64,7 @@
   <div class="settings">
     <label for="temp">Temperature <span id="tempv">0.7</span><input id="temp" type="range" min="0" max="1.5" step="0.05" value="0.7"></label>
     <label for="topp">Top-p <span id="toppv">0.95</span><input id="topp" type="range" min="0.1" max="1" step="0.05" value="0.95"></label>
+    <label for="reason" style="grid-template-columns:auto 1fr;align-items:center"><input id="reason" type="checkbox" style="grid-column:auto;width:auto"> Reasoning: think step by step first</label>
     <span>Hover a word in a reply to see what else BabyGPT considered.</span>
   </div>
 </aside>
@@ -84,6 +87,15 @@ let convId = null, controller = null;
 
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
+function renderReply(text) {
+  // Show "<think>...</think>" as a collapsible block above the final answer.
+  const open = text.indexOf("<think>"), close = text.indexOf("</think>");
+  if (open === -1) return renderText(text);
+  const thinking = text.slice(open + 7, close === -1 ? undefined : close).trim();
+  const final = close === -1 ? "" : text.slice(close + 8).trim();
+  return `<details class="think"${final ? "" : " open"}><summary>Thinking</summary>${renderText(thinking)}</details>${renderText(final)}`;
+}
+
 function renderText(text) {
   // Code blocks and **bold**; everything else stays plain text.
   return esc(text).split(/```/).map((part, i) => i % 2
@@ -103,7 +115,7 @@ function addMessage(role, text) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
   if (role === "user") el.textContent = text;
-  else el.innerHTML = `<div class="who">BabyGPT</div><div class="body">${renderText(text)}</div>`;
+  else el.innerHTML = `<div class="who">BabyGPT</div><div class="body">${renderReply(text)}</div>`;
   log.appendChild(el);
   log.scrollTop = log.scrollHeight;
   return el;
@@ -140,7 +152,7 @@ async function stream(body) {
   let text = "";
   try {
     const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, temperature: +$("#temp").value, top_p: +$("#topp").value }), signal: controller.signal });
+      body: JSON.stringify({ ...body, temperature: +$("#temp").value, top_p: +$("#topp").value, reasoning: $("#reason").checked, max_tokens: $("#reason").checked ? 400 : 256 }), signal: controller.signal });
     if (!res.ok) { out.textContent = (await res.json()).detail || "Something went wrong."; return; }
     const reader = res.body.getReader(), decoder = new TextDecoder();
     let buf = "";
@@ -161,7 +173,7 @@ async function stream(body) {
           log.scrollTop = log.scrollHeight;
         } else if (msg.type === "done") {
           convId = msg.conversation_id;
-          if (/```|\*\*/.test(msg.reply)) out.innerHTML = renderText(msg.reply);
+          if (/```|\*\*|<think>/.test(msg.reply)) out.innerHTML = renderReply(msg.reply);
         }
       }
     }

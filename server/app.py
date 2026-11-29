@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from babygpt.data.chat_format import render_prompt
+from babygpt.data.reasoning import SYSTEM_THINK
 from babygpt.inference.engine import Engine
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
@@ -43,6 +44,7 @@ class ChatRequest(BaseModel):
     temperature: float = Field(0.7, ge=0.0, le=2.0)
     top_p: float = Field(0.95, gt=0.0, le=1.0)
     max_tokens: int = Field(256, ge=1, le=512)
+    reasoning: bool = False  # ask the model to think step by step first
 
 
 class RateLimiter:
@@ -131,6 +133,8 @@ def create_app(
                 conv_id = store.create_conversation(text)["id"]
             store.add_message(conv_id, "user", text)
         history = store.messages(conv_id)
+        if req.reasoning:  # the instruction is added to the prompt, not saved in the chat
+            history = [{"role": "system", "content": SYSTEM_THINK}, *history]
         prompt = render_prompt(history, tok)
 
         def stream() -> Iterator[str]:

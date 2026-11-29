@@ -155,3 +155,24 @@ def test_bf16_step(tiny_config):
     with torch.autocast("cuda", dtype=dtype):
         _, loss = model(x, x)
     assert torch.isfinite(loss)
+
+
+def test_init_from_checkpoint(toy_dataset):
+    data, quiet = toy_dataset / "data", lambda _: None
+    first = train(toy_config(toy_dataset, out_dir=str(toy_dataset / "a")), data, quiet)
+    cont = train(
+        toy_config(
+            toy_dataset,
+            out_dir=str(toy_dataset / "b"),
+            max_steps=2,
+            warmup_steps=1,
+            eval_interval=1,
+        ),
+        data,
+        quiet,
+        init=first["best_checkpoint"],
+    )
+    rows = list(csv.DictReader((toy_dataset / "b" / "log.csv").open()))
+    # step 0 of the continued run already has the first run's (better than random) loss
+    assert float(rows[0]["val_loss"]) == pytest.approx(first["best_val_loss"], abs=1e-4)
+    assert math.isfinite(cont["val_loss"])

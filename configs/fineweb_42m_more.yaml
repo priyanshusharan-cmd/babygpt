@@ -1,0 +1,29 @@
+# Continued pretraining of the 42M model on fresh FineWeb-Edu documents (more data).
+# Start from the first run's weights with --init; 3,000 steps x 65,536 = 197M new tokens,
+# bringing the total to ~460M (about 1.5 hours on a free T4).
+model:
+  vocab_size: 32768
+  block_size: 512
+  n_layer: 8
+  n_head: 8
+  d_model: 512
+  dropout: 0.0
+
+train:
+  dataset: fineweb_edu_2
+  out_dir: out/42m_more
+  batch_size: 16
+  grad_accum_steps: 8
+  max_steps: 3000
+  lr: 0.0006          # lower peak than the first run: the weights are already trained
+  min_lr: 0.00006
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  eval_steps: 20
+  log_interval: 25
+  seed: 2024
+  device: cuda
+  dtype: auto
+  compile: false
