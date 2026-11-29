@@ -20,6 +20,9 @@ DATASETS = {
     # name: (Hugging Face repo, config, text column)
     "tinystories": ("roneneldan/TinyStories", None, "text"),
     "fineweb-edu": ("HuggingFaceFW/fineweb-edu", "sample-10BT", "text"),
+    # Wikipedia articles start with their title, so names and facts end up side by side.
+    "wikipedia": ("wikimedia/wikipedia", "20231101.en", "text"),
+    "simple-wikipedia": ("wikimedia/wikipedia", "20231101.simple", "text"),
 }
 
 
@@ -47,13 +50,18 @@ def read_jsonl(path: Path) -> Iterator[str]:
                 yield json.loads(line)
 
 
-def stream_docs(name: str) -> Iterable[str]:
+def stream_docs(name: str, min_chars: int = 0) -> Iterable[str]:
+    """Stream documents, skipping any shorter than ``min_chars`` (e.g. Wikipedia stubs)."""
     from datasets import load_dataset  # imported here so tests don't need the data extra
 
     repo, config, column = DATASETS[name]
     ds = load_dataset(repo, config, split="train", streaming=True)
     for row in ds:
-        yield row[column]
+        text = row[column]
+        if len(text) < min_chars:
+            continue
+        title = row.get("title") if "wikipedia" in name else None
+        yield f"{title}\n\n{text}" if title else text
 
 
 def main(argv: list[str] | None = None) -> None:

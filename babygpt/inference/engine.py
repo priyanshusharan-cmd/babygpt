@@ -8,7 +8,7 @@ Usage:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 import torch
@@ -21,6 +21,7 @@ from babygpt.model.gpt import GPT
 class TokenEvent:
     id: int
     alternatives: list[tuple[int, float]]  # the model's top-5 next tokens, most likely first
+    tool: bool = False  # inserted by a tool (e.g. a calculator result), not sampled
 
 
 def sample_next(
@@ -81,8 +82,14 @@ class Engine:
         repetition_penalty: float = 1.1,
         stop_ids: Iterable[int] = (),
         seed: int | None = None,
+        tool: Callable[[list[int]], list[int]] | None = None,
     ) -> Iterator[TokenEvent]:
-        """Yield generated tokens one at a time. Stops before yielding a stop token."""
+        """Yield generated tokens one at a time. Stops before yielding a stop token.
+
+        ``tool`` sees the reply's ids after every token and may return ids to insert
+        (e.g. a calculator result). Inserted tokens are yielded with ``tool=True`` and
+        fed to the model as if it had written them.
+        """
         if not prompt_ids:
             raise ValueError("prompt_ids must not be empty")
         stop = set(stop_ids)
@@ -90,7 +97,8 @@ class Engine:
         gen = torch.Generator().manual_seed(seed) if seed is not None else None
         ids = list(prompt_ids)[-self.block_size :]  # a prompt longer than the context is trimmed
         cache, logits = self._prefill(ids)
-        for _ in range(max_new_tokens):
+        reply: list[int] = []
+        while len(reply) < max_new_tokens:
             logits_cpu = logits.float().cpu()
             next_id = sample_next(
                 logits_cpu, temperature, top_k, top_p, repetition_penalty, ids[-64:], gen
@@ -101,12 +109,18 @@ class Engine:
             yield TokenEvent(
                 next_id, [(int(i), float(p)) for p, i in zip(top.values, top.indices, strict=True)]
             )
-            ids.append(next_id)
-            if cache.pos + 1 > self.block_size:
+            feed = [next_id]
+            reply.append(next_id)
+            for extra in tool(reply) if tool else []:
+                yield TokenEvent(extra, [], tool=True)
+                feed.append(extra)
+                reply.append(extra)
+            ids += feed
+            if cache.pos + len(feed) > self.block_size:
                 # Context full: rebuild the cache from the most recent half of the tokens.
                 cache, logits = self._prefill(ids[-(self.block_size // 2) :])
             else:
-                out, _ = self.model(torch.tensor([[next_id]], device=device), kv_cache=cache)
+                out, _ = self.model(torch.tensor([feed], device=device), kv_cache=cache)
                 logits = out[0, -1]
 
     def generate(self, prompt_ids: list[int], **kwargs) -> list[int]:

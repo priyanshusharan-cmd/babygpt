@@ -128,7 +128,7 @@ def test_reasoning_eval_runs_and_scores(tiny_model):
     )
     report = run(model.eval(), tok, n_per_task=2)
     for mode in ("direct", "think"):
-        assert set(report[mode]) == {"overall", "add", "sub", "mul", "word"}
+        assert set(report[mode]) == {"overall", "add", "sub", "mul", "word", "calc"}
         assert all(0 <= v <= 1 for v in report[mode].values())
     assert report["examples"] and "reply" in report["examples"][0]
 

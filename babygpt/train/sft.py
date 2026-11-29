@@ -14,6 +14,7 @@ import argparse
 import csv
 import dataclasses
 import math
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -180,7 +181,8 @@ def main(argv: list[str] | None = None) -> None:
             }
         )
     result = finetune(cfg, Path(args.init), Path(args.data_dir))
-    print(f"done | best chat val {result['best_val_loss']:.4f} | {result['best_checkpoint']}")
+    if os.environ.get("RANK", "0") == "0":  # one summary line, not one per GPU
+        print(f"done | best chat val {result['best_val_loss']:.4f} | {result['best_checkpoint']}")
 
 
 if __name__ == "__main__":
