@@ -195,6 +195,18 @@ def split_thinking(text: str) -> tuple[str, str]:
     return "", text.strip()
 
 
+def interleave(sources: list[tuple[Iterator, int]], seed: int) -> Iterator:
+    """Shuffle several sources together, picking each in proportion to its size."""
+    rng = random.Random(seed)
+    live = [(it, n) for it, n in sources if n > 0]
+    while live:
+        it, _ = rng.choices(live, weights=[n for _, n in live])[0]
+        try:
+            yield next(it)
+        except StopIteration:
+            live = [s for s in live if s[0] is not it]
+
+
 def main(argv: list[str] | None = None) -> None:
     from babygpt.data.prepare_sft import prepare, stream_conversations
     from babygpt.tokenizer.bpe import BPETokenizer
@@ -206,22 +218,25 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--chat", type=int, default=30_000, help="general chat conversations to keep"
     )
+    parser.add_argument(
+        "--identity", type=int, default=0, help="identity, facts and refusal conversations"
+    )
     parser.add_argument("--max-len", type=int, default=513)
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args(argv)
 
+    from babygpt.data import identity
+
     def mix() -> Iterator[list[dict]]:
-        rng = random.Random(args.seed)
-        maths = iter_conversations(args.maths, args.seed)
         chat = islice(stream_conversations(), args.chat) if args.chat else iter(())
-        ratio = args.maths / max(args.maths + args.chat, 1)
-        sources = [maths, chat]
-        while sources:
-            src = sources[0] if len(sources) == 1 or rng.random() < ratio else sources[1]
-            try:
-                yield next(src)
-            except StopIteration:
-                sources.remove(src)
+        yield from interleave(
+            [
+                (iter_conversations(args.maths, args.seed), args.maths),
+                (chat, args.chat),
+                (identity.iter_conversations(args.identity, args.seed), args.identity),
+            ],
+            args.seed,
+        )
 
     tok = BPETokenizer.load(args.tokenizer)
     meta = prepare(mix(), tok, Path(args.out), args.max_len, val_percent=2.0)

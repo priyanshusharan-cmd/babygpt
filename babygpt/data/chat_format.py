@@ -34,20 +34,30 @@ def _turns(messages: list[dict[str, Any]]) -> list[tuple[str, str]]:
 
 
 def render_conversation(
-    messages: list[dict[str, Any]], tok: BPETokenizer, max_len: int
+    messages: list[dict[str, Any]], tok: BPETokenizer, max_len: int, whole_turns: bool = False
 ) -> tuple[list[int], list[int]] | None:
     """Return (ids, mask) with mask=1 on tokens to train on, or None if nothing to learn.
+
+    By default a long conversation is cut at ``max_len``, which can cut a reply in half. With
+    ``whole_turns`` it ends after the last assistant reply that fits completely instead, so
+    every training reply still ends with its <|end|>.
 
     User text goes through encode_ordinary, so a user typing "<|assistant|>" can't fake a turn.
     """
     sp = tok.special_tokens
     ids, mask = [sp[BOS]], [0]
+    last_fit = 0  # length after the last complete assistant turn that fits in max_len
     for role, content in _turns(messages):
         body = tok.encode_ordinary(content)
         ids += [sp[ROLES[role]], *body, sp[END]]
         learn = 1 if role == "assistant" else 0
         mask += [0] + [learn] * (len(body) + 1)
-    ids, mask = ids[:max_len], mask[:max_len]
+        if role == "assistant" and len(ids) <= max_len:
+            last_fit = len(ids)
+        if len(ids) > max_len:
+            break
+    cut = last_fit if whole_turns else max_len
+    ids, mask = ids[:cut], mask[:cut]
     if sum(mask[1:]) == 0:
         return None  # e.g. truncated before any assistant token: would give a NaN loss
     return ids, mask

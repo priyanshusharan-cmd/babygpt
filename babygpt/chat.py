@@ -23,7 +23,7 @@ def reply(
     tok: BPETokenizer,
     messages: list[dict[str, Any]],
     max_new_tokens: int = 256,
-    temperature: float = 0.7,
+    temperature: float = 0.4,
     top_k: int | None = 50,
 ) -> tuple[str, bool]:
     """Generate the assistant's next message. Returns (text, stopped_cleanly)."""
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description="Chat with BabyGPT.")
     parser.add_argument("--ckpt", required=True)
-    parser.add_argument("--temperature", type=float, default=0.7)
+    parser.add_argument("--temperature", type=float, default=0.4)
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     args = parser.parse_args(argv)
 

@@ -131,3 +131,23 @@ def test_reasoning_eval_runs_and_scores(tiny_model):
         assert set(report[mode]) == {"overall", "add", "sub", "mul", "word"}
         assert all(0 <= v <= 1 for v in report[mode].values())
     assert report["examples"] and "reply" in report["examples"][0]
+
+
+def test_interleave_mixes_in_proportion_and_drains_all():
+    from babygpt.data.reasoning import interleave
+
+    out = list(interleave([(iter(["a"] * 300), 300), (iter(["b"] * 100), 100), (iter([]), 0)], 1))
+    assert out.count("a") == 300 and out.count("b") == 100
+    assert 15 < out[:100].count("b") < 40  # spread through, not all at the end
+
+
+def test_identity_conversations_are_valid_chats():
+    from babygpt.data import identity
+
+    convs = list(identity.iter_conversations(500, seed=3))
+    text = " ".join(m["content"] for c in convs for m in c)
+    assert "BabyGPT" in text and "New Delhi" in text
+    for c in convs:
+        assert [m["role"] for m in c] == ["user", "assistant"] * (len(c) // 2)
+    assert any(len(c) >= 6 for c in convs)  # some multi-turn chats
+    assert list(identity.iter_conversations(5, 1)) == list(identity.iter_conversations(5, 1))

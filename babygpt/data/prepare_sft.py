@@ -59,8 +59,9 @@ def prepare(
 ) -> dict:
     """Tokenize conversations into train/val files.
 
-    With ``drop_truncated`` (the default), conversations longer than ``max_len`` are skipped
-    instead of cut off. A cut-off reply never reaches its <|end|>, so training on it teaches
+    With ``drop_truncated`` (the default), a reply is never cut off: a conversation longer
+    than ``max_len`` keeps its first complete turns, and is skipped only if even the first
+    reply doesn't fit. A cut-off reply never reaches its <|end|>, so training on it teaches
     the model to ramble without stopping.
     """
     out_dir = Path(out_dir)
@@ -70,8 +71,8 @@ def prepare(
     }
     kept = skipped = 0
     for messages in conversations:
-        rendered = render_conversation(messages, tok, max_len + 1 if drop_truncated else max_len)
-        if rendered is None or (drop_truncated and len(rendered[0]) > max_len):
+        rendered = render_conversation(messages, tok, max_len, whole_turns=drop_truncated)
+        if rendered is None:
             skipped += 1
             continue
         ids, mask = rendered
