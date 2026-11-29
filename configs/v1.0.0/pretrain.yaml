@@ -1,0 +1,28 @@
+# BabyGPT v1.0.0 pretraining: 42M params, ~920M FineWeb-Edu tokens (about 22 tokens per
+# parameter, compute-optimal for one Kaggle T4 session). 14,000 steps x 65,536 tokens, ~7 hours.
+model:
+  vocab_size: 32768
+  block_size: 512
+  n_layer: 8
+  n_head: 8
+  d_model: 512
+  dropout: 0.0
+
+train:
+  dataset: fineweb_v1
+  out_dir: out/v1.0.0/base
+  batch_size: 16
+  grad_accum_steps: 8
+  max_steps: 14000
+  lr: 0.001
+  min_lr: 0.0001
+  warmup_steps: 300
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 500
+  eval_steps: 20
+  log_interval: 50
+  seed: 1000
+  device: cuda
+  dtype: auto
+  compile: false

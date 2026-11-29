@@ -160,3 +160,13 @@ def test_generate_stops_at_stop_id(tiny_model):
     out = generate(tiny_model, start, 10, temperature=0, stop_id=greedy_next)
     assert out.shape[1] == 4 and out[0, -1].item() == greedy_next
     assert np.isscalar(greedy_next)
+
+
+def test_long_chats_are_dropped_not_cut(tok, tmp_path):
+    long_reply = [CHAT[0], {"role": "assistant", "content": "Hello! " * 40}]
+    meta = prepare([CHAT, long_reply], tok, tmp_path, max_len=20, val_percent=0)
+    assert meta["conversations"]["train"] == 1 and meta["skipped"] == 1
+    kept = prepare(
+        [CHAT, long_reply], tok, tmp_path / "cut", max_len=20, val_percent=0, drop_truncated=False
+    )
+    assert kept["conversations"]["train"] == 2  # old behaviour still available

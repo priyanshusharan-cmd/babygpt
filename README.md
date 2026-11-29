@@ -76,7 +76,7 @@ It is fine-tuned on unlimited, always-correct worked solutions (addition with ca
 subtraction with borrows, multiplication by place value, word problems) mixed with general
 chat. `python -m babygpt.eval.reasoning_eval` measures accuracy on unseen problems with and
 without thinking. In the web app, tick **Reasoning** and the thinking appears as a collapsible
-block. Training: open [`notebooks/colab_reasoning.ipynb`](notebooks/colab_reasoning.ipynb) in
+block. Training: open [`notebooks/babygpt-v0.3.0-reasoning-colab.ipynb`](notebooks/babygpt-v0.3.0-reasoning-colab.ipynb) in
 Colab and Run all (it also continues pretraining on ~200M fresh tokens first).
 
 ## Train it yourself
@@ -94,7 +94,7 @@ make train CONFIG=configs/shakespeare_char.yaml
 bash scripts/overnight.sh
 ```
 
-Training resumes exactly after a disconnect with `--resume`. On Colab, `notebooks/colab_train_shakespeare.ipynb`
+Training resumes exactly after a disconnect with `--resume`. On Colab, `notebooks/babygpt-v0.1.0-shakespeare-colab.ipynb`
 shows the setup; `make colab-zip` bundles the code for upload.
 
 ## Layout

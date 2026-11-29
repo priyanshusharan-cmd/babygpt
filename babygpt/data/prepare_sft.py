@@ -55,7 +55,14 @@ def prepare(
     max_len: int,
     max_convs: int | None = None,
     val_percent: float = 2.0,
+    drop_truncated: bool = True,
 ) -> dict:
+    """Tokenize conversations into train/val files.
+
+    With ``drop_truncated`` (the default), conversations longer than ``max_len`` are skipped
+    instead of cut off. A cut-off reply never reaches its <|end|>, so training on it teaches
+    the model to ramble without stopping.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     data: dict[str, dict[str, list]] = {
@@ -63,8 +70,8 @@ def prepare(
     }
     kept = skipped = 0
     for messages in conversations:
-        rendered = render_conversation(messages, tok, max_len)
-        if rendered is None:
+        rendered = render_conversation(messages, tok, max_len + 1 if drop_truncated else max_len)
+        if rendered is None or (drop_truncated and len(rendered[0]) > max_len):
             skipped += 1
             continue
         ids, mask = rendered
