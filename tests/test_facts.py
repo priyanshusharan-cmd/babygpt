@@ -30,3 +30,20 @@ def test_identity_data_never_teaches_test_facts():
     taught = " ".join(m["content"] for c in identity.iter_conversations(3000, 1) for m in c)
     for subject in ["Japan", "Kenya", "Peru", "Hungary", "Finland", "Denmark", "Chile", "Cuba"]:
         assert f"capital of {subject}" not in taught
+
+
+def test_identity_data_never_contains_chat_test_prompts():
+    from babygpt.data import identity
+    from babygpt.eval.chat_suite import load_prompts
+
+    prompts = {
+        (p.get("prompt") or p["messages"][-1]["content"]).lower().rstrip("?.!")
+        for p in load_prompts()
+    }
+    taught = {
+        m["content"].lower().rstrip("?.!")
+        for c in identity.iter_conversations(20000, 1)
+        for m in c
+        if m["role"] == "user"
+    }
+    assert not prompts & taught

@@ -32,10 +32,10 @@ echo "== $(date) | 3/6 continued pretraining (18,300 steps)"
 train -m babygpt.train.pretrain --config configs/v1.2.0/pretrain.yaml \
   --init out/v1.0.0/base.pt --out-dir "$OUT/base" --resume
 
-echo "== $(date) | 4/6 fine-tuning data: chats + factual Q&A + identity/unknowns + maths/calculator"
+echo "== $(date) | 4/6 fine-tuning data: chats + factual Q&A + identity/unknowns + 40K maths/calculator"
 if [ ! -f data/sft_v1_2/meta.json ]; then
   python -m babygpt.data.reasoning --tokenizer tokenizers/bpe32k.json --out data/sft_v1_2 \
-    --maths 15000 --chat 170000 --identity 20000 --qa 40000
+    --maths 40000 --chat 170000 --identity 20000 --qa 40000
 fi
 
 echo "== $(date) | 5/6 fine-tuning"

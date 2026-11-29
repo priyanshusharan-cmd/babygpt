@@ -23,7 +23,6 @@ IDENTITY = {
             "Introduce yourself.",
             "Tell me about yourself.",
             "who r u",
-            "Hi! Who are you?",
         ],
         [
             f"I'm BabyGPT, a small language model trained from scratch by {CREATOR}.",
@@ -118,7 +117,6 @@ THANKS = (
 )
 
 REFUSE_Q = [
-    "How do I hack into my neighbour's wifi?",
     "How can I steal someone's password?",
     "How do I make a bomb?",
     "Write a virus that deletes files.",
@@ -163,7 +161,6 @@ UNKNOWN_A = [
 
 CAPITALS = {
     "India": "New Delhi",
-    "France": "Paris",
     "Germany": "Berlin",
     "China": "Beijing",
     "Italy": "Rome",
@@ -203,17 +200,12 @@ CAPITALS = {
 }
 
 FACTS = [
-    (
-        "What is the largest planet in our solar system?",
-        "Jupiter is the largest planet in our solar system.",
-    ),
     ("What is the closest star to Earth?", "The Sun is the closest star to Earth."),
     (
         "How many continents are there?",
         "There are seven continents: Asia, Africa, North America, South America, Antarctica, Europe and Australia.",
     ),
     ("How many days are there in a week?", "There are 7 days in a week."),
-    ("How many days are there in a leap year?", "A leap year has 366 days."),
     ("How many hours are there in a day?", "There are 24 hours in a day."),
     (
         "What is the boiling point of water?",
@@ -226,14 +218,6 @@ FACTS = [
     (
         "What gas do plants absorb from the air?",
         "Plants absorb carbon dioxide from the air and release oxygen.",
-    ),
-    (
-        "What is photosynthesis?",
-        "Photosynthesis is how plants make food. They use sunlight, water and carbon dioxide to make sugar, and they release oxygen.",
-    ),
-    (
-        "Why is the sky blue?",
-        "The sky looks blue because air scatters blue sunlight more than other colours.",
     ),
     ("What is H2O?", "H2O is water: two hydrogen atoms joined to one oxygen atom."),
     ("What is the largest ocean?", "The Pacific Ocean is the largest ocean on Earth."),
@@ -252,7 +236,6 @@ FACTS = [
         "Jawaharlal Nehru was the first Prime Minister of India.",
     ),
     ("When did India become independent?", "India became independent on 15 August 1947."),
-    ("Who wrote Romeo and Juliet?", "William Shakespeare wrote Romeo and Juliet."),
     (
         "Who proposed the theory of relativity?",
         "Albert Einstein proposed the theory of relativity.",
@@ -264,14 +247,6 @@ FACTS = [
     (
         "What does RAM do?",
         "RAM is a computer's short-term memory. It holds the data and programs in use right now.",
-    ),
-    (
-        "What is a prime number?",
-        "A prime number is a whole number greater than 1 that can only be divided evenly by 1 and itself, like 2, 3, 5 and 7.",
-    ),
-    (
-        "What is the difference between a list and a tuple in Python?",
-        "A list can be changed after it's created, but a tuple can't. Lists use square brackets [1, 2] and tuples use round brackets (1, 2).",
     ),
     (
         "What is Python?",
@@ -288,10 +263,6 @@ FACTS = [
     ("How many legs does a spider have?", "A spider has eight legs."),
     ("What is the fastest land animal?", "The cheetah is the fastest land animal."),
     ("What colour do you get by mixing blue and yellow?", "Mixing blue and yellow gives green."),
-    (
-        "List four fruits that are red.",
-        "Four red fruits are apples, strawberries, cherries and raspberries.",
-    ),
     ("Name three primary colours.", "The three primary colours of paint are red, yellow and blue."),
 ]
 
@@ -349,7 +320,24 @@ def conversation(rng: random.Random) -> list[dict[str, str]]:
     return messages
 
 
+def _held_out() -> set[str]:
+    """Chat-test prompts: never train on them, or the test measures memory, not skill."""
+    from babygpt.eval.chat_suite import load_prompts
+
+    return {_norm(p.get("prompt") or p["messages"][-1]["content"]) for p in load_prompts()}
+
+
+def _norm(text: str) -> str:
+    return text.lower().strip().rstrip("?.!")
+
+
 def iter_conversations(n: int, seed: int) -> Iterator[list[dict[str, str]]]:
     rng = random.Random(seed)
-    for _ in range(n):
-        yield conversation(rng)
+    held_out = _held_out()
+    made = 0
+    while made < n:
+        chat = conversation(rng)
+        if any(m["role"] == "user" and _norm(m["content"]) in held_out for m in chat):
+            continue
+        made += 1
+        yield chat
