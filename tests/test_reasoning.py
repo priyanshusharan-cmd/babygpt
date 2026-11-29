@@ -144,7 +144,7 @@ def test_interleave_mixes_in_proportion_and_drains_all():
 def test_identity_conversations_are_valid_chats():
     from babygpt.data import identity
 
-    convs = list(identity.iter_conversations(500, seed=3))
+    convs = list(identity.iter_conversations(3000, seed=3))
     text = " ".join(m["content"] for c in convs for m in c)
     assert "BabyGPT" in text and "New Delhi" in text
     for c in convs:

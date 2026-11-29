@@ -1,6 +1,7 @@
 # BabyGPT v1.2.0 fine-tuning, on the v1.2.0 knowledge base model. Same chat-first idea as v1.1.0,
 # plus 40K short-answer factual questions, "I don't know" answers and calculator maths.
-# Mix: ~150K chats, 40K factual Q&A, 20K identity/facts/unknowns/refusals, 15K maths.
+# Mix: ~150K chats, 40K factual Q&A, 20K identity/facts/unknowns/refusals, 40K maths
+# (v1.1.0 had only 15K maths and its step-by-step accuracy fell from 93% to 18%).
 train:
   dataset: sft_v1_2
   out_dir: out/v1.2.0/chat
