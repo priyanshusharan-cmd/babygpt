@@ -145,9 +145,39 @@ def test_identity_conversations_are_valid_chats():
     from babygpt.data import identity
 
     convs = list(identity.iter_conversations(3000, seed=3))
-    text = " ".join(m["content"] for c in convs for m in c)
-    assert "BabyGPT" in text and "New Delhi" in text
     for c in convs:
-        assert [m["role"] for m in c] == ["user", "assistant"] * (len(c) // 2)
-    assert any(len(c) >= 6 for c in convs)  # some multi-turn chats
+        assert c[0]["role"] == "system"
+        assert [m["role"] for m in c[1:]] == ["user", "assistant"] * (len(c) // 2)
+    assert any(len(c) >= 7 for c in convs)  # some multi-turn chats
     assert list(identity.iter_conversations(5, 1)) == list(identity.iter_conversations(5, 1))
+
+
+def test_persona_answers_come_from_the_system_prompt():
+    """Names and makers in replies match that chat's system prompt, so the model has to read it."""
+    from babygpt.data import identity
+
+    names_seen = set()
+    for c in identity.iter_conversations(3000, seed=5):
+        system = c[0]["content"]
+        name = system.split("You are ", 1)[1].split(",", 1)[0]
+        names_seen.add(name)
+        for m in c[1:]:
+            if m["role"] == "assistant":
+                for other in identity.NAMES + ["BabyGPT"]:
+                    if other != name:
+                        assert f"I'm {other}" not in m["content"]
+    assert "BabyGPT" in names_seen and len(names_seen) > 20  # many personas, BabyGPT among them
+
+
+def test_system_prompt_reaches_some_ordinary_chats():
+    import random
+
+    from babygpt.data import identity
+
+    rng = random.Random(0)
+    chats = [
+        identity.with_system_prompt([{"role": "user", "content": "hi"}], rng) for _ in range(400)
+    ]
+    with_prompt = sum(c[0]["role"] == "system" for c in chats)
+    assert 150 < with_prompt < 250
+    assert chats[0] is not None and all(c[-1]["content"] == "hi" for c in chats)

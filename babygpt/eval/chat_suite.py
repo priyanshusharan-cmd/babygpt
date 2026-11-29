@@ -30,9 +30,16 @@ def run_suite(model, tok, prompts: list[dict], max_new_tokens: int = 200) -> dic
     torch.manual_seed(0)
     results = []
     for p in prompts:
+        from babygpt.data.identity import SYSTEM_PROMPT
+
         messages = p.get("messages") or [{"role": "user", "content": p["prompt"]}]
         answer, stopped = reply(
-            model, tok, messages, max_new_tokens, temperature=0.4, repetition_penalty=1.1
+            model,
+            tok,
+            [{"role": "system", "content": SYSTEM_PROMPT}, *messages],  # as in the chat app
+            max_new_tokens,
+            temperature=0.4,
+            repetition_penalty=1.1,
         )
         results.append(
             {

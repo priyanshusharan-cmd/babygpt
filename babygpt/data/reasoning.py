@@ -256,13 +256,19 @@ def main(argv: list[str] | None = None) -> None:
     from babygpt.data import factual_qa, identity
 
     def mix() -> Iterator[list[dict]]:
+        rng = random.Random(args.seed)
+        # Half of the real chats and factual questions get BabyGPT's system prompt, so the
+        # model learns to use it (identity) without it changing how it answers anything else.
         chat = islice(stream_conversations(), args.chat) if args.chat else iter(())
+        chat = (identity.with_system_prompt(c, rng) for c in chat)
+        qa = factual_qa.iter_conversations(args.qa, args.seed)
+        qa = (identity.with_system_prompt(c, rng) for c in qa)
         yield from interleave(
             [
                 (iter_conversations(args.maths, args.seed), args.maths),
                 (chat, args.chat),
                 (identity.iter_conversations(args.identity, args.seed), args.identity),
-                (factual_qa.iter_conversations(args.qa, args.seed), args.qa),
+                (qa, args.qa),
             ],
             args.seed,
         )
