@@ -2,6 +2,7 @@
 
 Usage:
     python -m babygpt.train.sft --config configs/sft_42m.yaml --init out/42m/best.pt
+    torchrun --standalone --nproc_per_node 2 -m babygpt.train.sft --config ... --init ...  # 2 GPUs
 
 Starts from the base model's weights and trains on conversations, with the loss only on
 the assistant's tokens. Writes best.pt (lowest chat val loss), log.csv and samples.txt.
@@ -26,10 +27,11 @@ from babygpt.data.prepare_sft import load_chat_data
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.train import checkpoint
+from babygpt.train import distributed as ddp
 from babygpt.train.optim import make_optimizer
 from babygpt.train.pretrain import make_autocast
 from babygpt.train.schedule import get_lr
-from babygpt.utils import pick_device, pick_dtype, set_seed
+from babygpt.utils import pick_dtype, set_seed
 
 SAMPLE_PROMPTS = [
     "Hi! Who are you?",
@@ -61,7 +63,11 @@ def finetune(
 ) -> dict:
     tc = train_cfg.train
     set_seed(tc.seed)
-    device = pick_device(tc.device)
+    dist = ddp.setup(tc.device)
+    device = dist.device
+    if not dist.main:
+        log = lambda *_: None  # noqa: E731  only the main process logs
+    batch_size, accum = ddp.split_batch(tc.batch_size, tc.grad_accum_steps, dist.world)
     dtype = pick_dtype(tc.dtype, device)
     autocast = make_autocast(device, dtype)
 
@@ -78,20 +84,27 @@ def finetune(
 
     optimizer = make_optimizer(model, tc.lr, tc.weight_decay, device)
     scaler = torch.amp.GradScaler(device.type, enabled=dtype == torch.float16)
-    gen = torch.Generator().manual_seed(tc.seed)
+    gen = torch.Generator().manual_seed(tc.seed + dist.rank)  # different batches per GPU
+    step_model = ddp.wrap(dist, model)
     out_dir = Path(tc.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     log(
         f"SFT from {init} | {len(train_data):,} train / {len(val_data):,} val conversations | "
-        f"{model.num_params() / 1e6:.2f}M params | {device} | {dtype}"
+        f"{model.num_params() / 1e6:.2f}M params | {device}"
+        + (f" x {dist.world} GPUs" if dist.enabled else "")
+        + f" | {dtype}"
     )
-    log_file = (out_dir / "log.csv").open("w", newline="")
-    writer = csv.writer(log_file)
-    writer.writerow(["step", "val_loss", "lr"])
+    log_file = (out_dir / "log.csv").open("w", newline="") if dist.main else None
+    writer = csv.writer(log_file) if log_file else None
+    if writer:
+        writer.writerow(["step", "val_loss", "lr"])
     best_val = math.inf
 
     def evaluate(step: int, lr: float) -> float:
         nonlocal best_val
+        if not dist.main:
+            ddp.barrier(dist)  # wait while the main process evaluates and saves
+            return math.nan
         va = chat_val_loss(model, val_data, tc.batch_size, tc.eval_steps, device, autocast)
         writer.writerow([step, f"{va:.4f}", f"{lr:.6g}"])
         log_file.flush()
@@ -116,6 +129,7 @@ def finetune(
                     "sft": True,
                 },
             )
+        ddp.barrier(dist)
         return va
 
     t0 = time.time()
@@ -125,11 +139,11 @@ def finetune(
             g["lr"] = lr
         if step % tc.eval_interval == 0:
             evaluate(step, lr)
-        for _ in range(tc.grad_accum_steps):
-            x, y = train_data.batch(tc.batch_size, cfg.model.block_size, device, gen)
-            with autocast():
-                _, loss = model(x, y)
-            scaler.scale(loss / tc.grad_accum_steps).backward()
+        for micro in range(accum):
+            x, y = train_data.batch(batch_size, cfg.model.block_size, device, gen)
+            with ddp.maybe_no_sync(step_model, sync=micro == accum - 1), autocast():
+                _, loss = step_model(x, y)
+                scaler.scale(loss / accum).backward()
         if tc.grad_clip > 0:
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), tc.grad_clip)
@@ -140,7 +154,9 @@ def finetune(
             log(f"step {step:>5} | loss {loss.item():.4f} | lr {lr:.2e} | {time.time() - t0:.0f}s")
 
     final = evaluate(tc.max_steps, tc.min_lr)
-    log_file.close()
+    if log_file:
+        log_file.close()
+    ddp.cleanup(dist)
     return {"val_loss": final, "best_val_loss": best_val, "best_checkpoint": out_dir / "best.pt"}
 
 

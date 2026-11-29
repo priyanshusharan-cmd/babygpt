@@ -4,6 +4,7 @@
 # Steps are skipped when their output exists; pretraining resumes after an interruption.
 set -euo pipefail
 export PYTHONUNBUFFERED=1
+source "$(dirname "$0")/gpus.sh"   # train = python, or torchrun on every GPU
 
 OUT="${OUT:-out/v1.0.0}"     # on Kaggle: /kaggle/working/babygpt-v1.0.0 (kept as the output)
 mkdir -p "$OUT/evals"
@@ -16,7 +17,7 @@ if [ ! -f data/fineweb_v1/meta.json ]; then
 fi
 
 echo "== $(date) | 2/5 pretraining (42M params, 14,000 steps)"
-python -m babygpt.train.pretrain --config configs/v1.0.0/pretrain.yaml --out-dir "$OUT/base" --resume
+train -m babygpt.train.pretrain --config configs/v1.0.0/pretrain.yaml --out-dir "$OUT/base" --resume
 
 echo "== $(date) | 3/5 fine-tuning data: 100K reasoning maths + 60K chats"
 if [ ! -f data/sft_v1/meta.json ]; then
@@ -25,7 +26,7 @@ if [ ! -f data/sft_v1/meta.json ]; then
 fi
 
 echo "== $(date) | 4/5 fine-tuning (reasoning + chat)"
-python -m babygpt.train.sft --config configs/v1.0.0/sft.yaml --init "$OUT/base/best.pt" \
+train -m babygpt.train.sft --config configs/v1.0.0/sft.yaml --init "$OUT/base/best.pt" \
   --out-dir "$OUT/chat"
 
 echo "== $(date) | 5/5 evaluations"

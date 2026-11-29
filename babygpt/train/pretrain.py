@@ -4,6 +4,7 @@ Usage:
     python -m babygpt.train.pretrain --config configs/shakespeare_char.yaml
     python -m babygpt.train.pretrain --config configs/shakespeare_char.yaml --max-steps 200
     python -m babygpt.train.pretrain --config configs/fineweb_42m.yaml --resume
+    torchrun --standalone --nproc_per_node 2 -m babygpt.train.pretrain --config ...  # 2 GPUs
 
 Writes to the run's out_dir:
     latest.pt    full training state (model, optimizer, RNGs) for --resume
@@ -33,9 +34,10 @@ from babygpt.inference.sampling import generate
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.load import start_ids, tokenizer_from_meta
 from babygpt.train import checkpoint
+from babygpt.train import distributed as ddp
 from babygpt.train.optim import make_optimizer
 from babygpt.train.schedule import get_lr
-from babygpt.utils import pick_device, pick_dtype, set_seed
+from babygpt.utils import pick_dtype, set_seed
 
 EVAL_SEED = 1234  # same validation batches at every eval, so losses are comparable
 
@@ -87,7 +89,11 @@ def train(
     """
     tc, mc = cfg.train, cfg.model
     set_seed(tc.seed)
-    device = pick_device(tc.device)
+    dist = ddp.setup(tc.device)
+    device = dist.device
+    if not dist.main:
+        log = lambda *_: None  # noqa: E731  only the main process logs
+    batch_size, accum = ddp.split_batch(tc.batch_size, tc.grad_accum_steps, dist.world)
     dtype = pick_dtype(tc.dtype, device)
     autocast = make_autocast(device, dtype)
 
@@ -102,7 +108,8 @@ def train(
     optimizer = make_optimizer(model, tc.lr, tc.weight_decay, device)
     # float16 needs loss scaling so small gradients don't round to zero; bf16 doesn't.
     scaler = torch.amp.GradScaler(device.type, enabled=dtype == torch.float16)
-    batch_gen = torch.Generator().manual_seed(tc.seed)
+    # Each process draws different batches: same seed plus its rank.
+    batch_gen = torch.Generator().manual_seed(tc.seed + dist.rank)
     out_dir = Path(tc.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     latest, best = out_dir / "latest.pt", out_dir / "best.pt"
@@ -116,25 +123,33 @@ def train(
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
         scaler.load_state_dict(state["scaler"])
-        batch_gen.set_state(state["batch_gen"])
+        gens = state.get("batch_gen_all") or [state["batch_gen"]]
+        if len(gens) == dist.world:
+            batch_gen.set_state(gens[dist.rank])
         checkpoint.set_rng_state(state["rng"])
         start_step, best_val = state["step"], state["best_val"]
         log(f"resumed from {latest} at step {start_step} (best val {best_val:.4f})")
 
-    step_model = torch.compile(model) if tc.compile else model
+    step_model = ddp.wrap(dist, model)
+    step_model = torch.compile(step_model) if tc.compile else step_model
+    gpus = f" x {dist.world} GPUs" if dist.enabled else ""
     log(
-        f"BabyGPT {model.num_params() / 1e6:.2f}M params | device {device} | {dtype} | "
+        f"BabyGPT {model.num_params() / 1e6:.2f}M params | device {device}{gpus} | {dtype} | "
         f"{cfg.tokens_per_step:,} tokens/step | {tc.max_steps} steps"
     )
     log_path = out_dir / "log.csv"
     fresh_log = start_step == 0 or not log_path.exists()
-    log_file = log_path.open("w" if fresh_log else "a", newline="")
-    writer = csv.writer(log_file)
-    if fresh_log:
+    log_file = log_path.open("w" if fresh_log else "a", newline="") if dist.main else None
+    writer = csv.writer(log_file) if log_file else None
+    if fresh_log and writer:
         writer.writerow(["step", "train_loss", "val_loss", "lr"])
 
     def evaluate(step: int, lr: float) -> tuple[float, float]:
         nonlocal best_val
+        gens = ddp.gather(dist, batch_gen.get_state())  # every process must join this call
+        if not dist.main:
+            ddp.barrier(dist)  # wait while the main process evaluates and saves
+            return math.nan, math.nan
         tr = estimate_loss(model, train_data, tc.batch_size, tc.eval_steps, device, autocast)
         va = estimate_loss(model, val_data, tc.batch_size, tc.eval_steps, device, autocast)
         writer.writerow([step, f"{tr:.4f}", f"{va:.4f}", f"{lr:.6g}"])
@@ -168,11 +183,13 @@ def train(
                 **weights,
                 "optimizer": optimizer.state_dict(),
                 "scaler": scaler.state_dict(),
-                "batch_gen": batch_gen.get_state(),
+                "batch_gen": gens[0],
+                "batch_gen_all": gens,
                 "rng": checkpoint.rng_state(),
                 "best_val": best_val,
             },
         )
+        ddp.barrier(dist)
         return tr, va
 
     t0 = time.time()
@@ -185,15 +202,17 @@ def train(
             train_loss, val_loss = evaluate(step, lr)
         if stop_at is not None and step >= stop_at:
             log(f"stopping at step {step} as requested; resume with --resume")
-            log_file.close()
+            if log_file:
+                log_file.close()
+            ddp.cleanup(dist)
             return {"stopped_at": step, "checkpoint": latest, "best_val_loss": best_val}
 
         # Gradient accumulation: several small batches add up to one big batch.
-        for _ in range(tc.grad_accum_steps):
-            x, y = get_batch(train_data, tc.batch_size, mc.block_size, device, batch_gen)
-            with autocast():
+        for micro in range(accum):
+            x, y = get_batch(train_data, batch_size, mc.block_size, device, batch_gen)
+            with ddp.maybe_no_sync(step_model, sync=micro == accum - 1), autocast():
                 _, loss = step_model(x, y)
-            scaler.scale(loss / tc.grad_accum_steps).backward()
+                scaler.scale(loss / accum).backward()
         if tc.grad_clip > 0:
             scaler.unscale_(optimizer)
             grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), tc.grad_clip)
@@ -212,7 +231,9 @@ def train(
 
     final_lr = get_lr(tc.max_steps, tc.lr, tc.min_lr, tc.warmup_steps, tc.max_steps)
     train_loss, val_loss = evaluate(tc.max_steps, final_lr)
-    log_file.close()
+    if log_file:
+        log_file.close()
+    ddp.cleanup(dist)
     return {
         "train_loss": train_loss,
         "val_loss": val_loss,

@@ -3,6 +3,7 @@
 #   bash scripts/train_v1_1.sh            # from the repo root, on a GPU (~1 hour on a T4)
 set -euo pipefail
 export PYTHONUNBUFFERED=1
+source "$(dirname "$0")/gpus.sh"   # train = python, or torchrun on every GPU
 
 OUT="${OUT:-out/v1.1.0}"     # on Kaggle: /kaggle/working/babygpt-v1.1.0
 RELEASE=https://github.com/priyanshusharan-cmd/babygpt/releases/download/v1.0.0
@@ -23,7 +24,7 @@ if [ ! -f data/sft_v1_1/meta.json ]; then
 fi
 
 echo "== $(date) | 3/4 fine-tuning"
-python -m babygpt.train.sft --config configs/v1.1.0/sft.yaml --init out/v1.0.0/base.pt \
+train -m babygpt.train.sft --config configs/v1.1.0/sft.yaml --init out/v1.0.0/base.pt \
   --out-dir "$OUT/chat"
 
 echo "== $(date) | 4/4 evaluations (v1.0.0 chat re-scored at the same settings for comparison)"
