@@ -66,11 +66,27 @@ def evaluate(model, tok: BPETokenizer, examples: list[dict]) -> float:
     return correct / max(len(examples), 1)
 
 
+def _download(path: Path) -> None:
+    """Fetch the validation set: the original GitHub file, else its Hugging Face mirror."""
+    try:
+        urllib.request.urlretrieve(URL, path)
+        return
+    except Exception:  # the GitHub copy has been removed: use the Hugging Face mirror
+        pass
+    from datasets import load_dataset
+
+    ds = load_dataset("Rowan/hellaswag", split="validation")
+    with path.open("w") as f:
+        for row in ds:
+            ex = {"ctx": row["ctx"], "endings": row["endings"], "label": int(row["label"])}
+            f.write(json.dumps(ex) + "\n")
+
+
 def load_examples(path: Path, limit: int | None = None) -> list[dict]:
     path = Path(path)
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(URL, path)
+        _download(path)
     lines = path.read_text().splitlines()[:limit]
     return [json.loads(line) for line in lines if line.strip()]
 

@@ -2,8 +2,9 @@
 
 **A GPT-style language model I trained from scratch: my own BPE tokenizer, pretraining, chat fine-tuning, a KV-cache inference engine, and a chat web app on top.** No outside AI API anywhere in the stack.
 
-<!-- Add the CI badge here after pushing to GitHub:
-![CI](https://github.com/<your-username>/BabyGPT/actions/workflows/ci.yml/badge.svg) -->
+![CI](https://github.com/priyanshusharan-cmd/babygpt/actions/workflows/ci.yml/badge.svg)
+
+**Latest release: [v1.0.0](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.0.0)**: 42M parameters, 917M training tokens, step-by-step maths at 93%. See the [v1.0.0 report](reports/babygpt_v1.0.0.md) and [CHANGELOG](CHANGELOG.md).
 
 ## Results
 
@@ -13,9 +14,11 @@
 | bpe8k / bpe32k tokenizers | — | TinyStories / FineWeb-Edu | **4.27 / 4.65** bytes/token, beating/matching GPT-2 with smaller vocabs · [report](reports/tokenizer.md) |
 | babygpt-42m-base | 42.3M | 262M tokens of FineWeb-Edu | val loss **3.92**, no overfitting · [report](reports/babygpt_42m.md) |
 | babygpt-42m-chat | 42.3M | + 150K SmolTalk chats | **65%** clean stops (base 0%), **0%** token leaks · [report](reports/babygpt_42m.md) |
+| **babygpt-v1.0.0-base** | 42.3M | 917M tokens of FineWeb-Edu | val loss **3.579**, HellaSwag 26.1% · [report](reports/babygpt_v1.0.0.md) |
+| **babygpt-v1.0.0-chat** | 42.3M | + 100K maths reasoning + SmolTalk | maths **93%** with thinking (25% without), **71%** clean stops, **0%** leaks · [report](reports/babygpt_v1.0.0.md) |
 | inference engine | — | — | KV cache: **3.4–8.3× faster**, ~100 tokens/s on a laptop CPU |
 
-All training ran on a free Google Colab T4. See [MODEL_CARD.md](MODEL_CARD.md) for limitations.
+All training ran on free T4 GPUs (Google Colab, then Kaggle for v1.0.0). See [MODEL_CARD.md](MODEL_CARD.md) for limitations.
 
 ## Status
 
@@ -46,11 +49,11 @@ uv pip install --python .venv/bin/python -e ".[data,app]"   # dataset tools + ch
 
 ## Chat with BabyGPT
 
-Download `out/sft_42m/best.pt` from Google Drive (`My Drive/BabyGPT/out/sft_42m/`) into `out/sft_42m/`, then:
+Download `babygpt-v1.0.0-chat.pt` from the [v1.0.0 release](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.0.0), then:
 
 ```bash
-.venv/bin/python -m server --ckpt out/sft_42m/best.pt   # web app on http://127.0.0.1:8000
-.venv/bin/python -m babygpt.chat --ckpt out/sft_42m/best.pt   # or chat in the terminal
+.venv/bin/python -m server --ckpt babygpt-v1.0.0-chat.pt   # web app on http://127.0.0.1:8000
+.venv/bin/python -m babygpt.chat --ckpt babygpt-v1.0.0-chat.pt         # or chat in the terminal
 ```
 
 The web app streams replies token by token, keeps chat history, and lets you hover any word
@@ -112,6 +115,6 @@ server/         FastAPI chat server + static web UI
 configs/        one YAML file per training run
 scripts/        overnight pipeline, loss plots, benchmark, smoke test
 reports/        results write-ups and loss curves
-tests/          136 tests; tiny models so they run on CPU in seconds
+tests/          159 tests; tiny models so they run on CPU in seconds
 docs/           roadmap and build plan
 ```
