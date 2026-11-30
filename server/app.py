@@ -29,7 +29,7 @@ from babygpt.data.chat_format import render_prompt
 from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.data.reasoning import SYSTEM_THINK
 from babygpt.inference.engine import Engine
-from babygpt.inference.tools import calculator_hook
+from babygpt.inference.tools import tool_hook
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
@@ -80,7 +80,9 @@ def create_app(
     db_path: str | Path = ":memory:",
     rate_limit: int = 30,
     model_name: str = "BabyGPT",
+    searcher=None,
 ) -> FastAPI:
+    """``searcher`` (a WikiSearch) lets the model look things up with <search> calls."""
     app = FastAPI(title="BabyGPT")
     engine = Engine(model)
     store = ChatStore(db_path)
@@ -141,7 +143,7 @@ def create_app(
         history = [{"role": "system", "content": system}, *history]
         prompt = render_prompt(history, tok)
 
-        calc = calculator_hook(tok)
+        calc = tool_hook(tok, searcher)
 
         def stream() -> Iterator[str]:
             ids: list[int] = []
@@ -183,7 +185,9 @@ def create_app(
     return app
 
 
-def create_app_from_checkpoint(ckpt: str, device: str = "auto", **kwargs) -> FastAPI:
+def create_app_from_checkpoint(
+    ckpt: str, device: str = "auto", index: str | None = None, **kwargs
+) -> FastAPI:
     from babygpt.sample import load_model
     from babygpt.tokenizer.load import tokenizer_from_meta
     from babygpt.utils import pick_device
@@ -191,4 +195,10 @@ def create_app_from_checkpoint(ckpt: str, device: str = "auto", **kwargs) -> Fas
     model, meta = load_model(ckpt, pick_device(device))
     tok = tokenizer_from_meta(meta["tokenizer"])
     name = f"BabyGPT {model.num_params() / 1e6:.0f}M" + (" chat" if meta.get("sft") else "")
-    return create_app(model, tok, model_name=name, **kwargs)
+    searcher = None
+    if index and Path(index).exists():
+        from babygpt.rag.index import WikiSearch
+
+        searcher = WikiSearch.load(index)
+        print(f"Wikipedia search on ({index})")
+    return create_app(model, tok, model_name=name, searcher=searcher, **kwargs)

@@ -26,7 +26,7 @@ def load_prompts(path: Path = PROMPTS_FILE) -> list[dict]:
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
 
 
-def run_suite(model, tok, prompts: list[dict], max_new_tokens: int = 200) -> dict:
+def run_suite(model, tok, prompts: list[dict], max_new_tokens: int = 200, searcher=None) -> dict:
     torch.manual_seed(0)
     results = []
     for p in prompts:
@@ -37,9 +37,10 @@ def run_suite(model, tok, prompts: list[dict], max_new_tokens: int = 200) -> dic
             model,
             tok,
             [{"role": "system", "content": SYSTEM_PROMPT}, *messages],  # as in the chat app
-            max_new_tokens,
+            max_new_tokens + (160 if searcher else 0),  # room for an inserted passage
             temperature=0.4,
             repetition_penalty=1.1,
+            searcher=searcher,
         )
         results.append(
             {
@@ -69,9 +70,17 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--ckpt", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--index", default=None, help="Wikipedia search index (search on)")
     args = parser.parse_args(argv)
     model, ckpt = load_model(args.ckpt, pick_device(args.device))
-    report = run_suite(model, tokenizer_from_meta(ckpt["tokenizer"]), load_prompts())
+    searcher = None
+    if args.index:
+        from babygpt.rag.index import WikiSearch
+
+        searcher = WikiSearch.load(args.index)
+    report = run_suite(
+        model, tokenizer_from_meta(ckpt["tokenizer"]), load_prompts(), searcher=searcher
+    )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, indent=2, ensure_ascii=False))
     print(

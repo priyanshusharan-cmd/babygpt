@@ -21,7 +21,7 @@ jobs:
         run: pip install torch --index-url https://download.pytorch.org/whl/cpu
 
       - name: Install BabyGPT
-        run: pip install -e ".[dev,app]"
+        run: pip install -e ".[dev,app,rag]"
 
       - name: Lint
         run: |

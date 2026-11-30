@@ -12,7 +12,7 @@ from typing import Any
 from babygpt.data.chat_format import render_prompt
 from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.inference.engine import Engine
-from babygpt.inference.tools import calculator_hook
+from babygpt.inference.tools import tool_hook
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
@@ -27,6 +27,7 @@ def reply(
     top_k: int | None = 50,
     repetition_penalty: float = 1.0,
     tools: bool = True,
+    searcher=None,
 ) -> tuple[str, bool]:
     """Generate the assistant's next message. Returns (text, stopped_cleanly).
 
@@ -47,7 +48,7 @@ def reply(
         top_p=1.0,
         repetition_penalty=repetition_penalty,
         stop_ids={end},
-        tool=calculator_hook(tok) if tools else None,
+        tool=tool_hook(tok, searcher) if tools else None,
     )
     for event in events:
         out.append(event.id)

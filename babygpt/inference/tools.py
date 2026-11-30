@@ -1,4 +1,4 @@
-"""Tools BabyGPT can call while it writes a reply. For now: a calculator.
+"""Tools BabyGPT can call while it writes a reply: a calculator and a Wikipedia search.
 
 The model writes an expression between calculator tags and stops there:
     <calc>4821 * 37</calc>
@@ -6,6 +6,10 @@ The engine runs the calculator and writes the result back into the reply:
     <calc>4821 * 37</calc><result>178377</result>
 and the model carries on from there. A small model can't multiply big numbers in its
 head, but it can learn when to ask, and copying an answer is easy.
+
+Search works the same way: the model writes ``<search>capital of Japan</search>`` and the
+engine inserts the best Wikipedia passage as ``<context>...</context>``, which the model
+then answers from. A 42M model can't memorise the world, but it can read.
 """
 
 from __future__ import annotations
@@ -16,6 +20,10 @@ from collections.abc import Callable
 
 CALC_OPEN, CALC_CLOSE = "<calc>", "</calc>"
 RESULT_OPEN, RESULT_CLOSE = "<result>", "</result>"
+SEARCH_OPEN, SEARCH_CLOSE = "<search>", "</search>"
+CONTEXT_OPEN, CONTEXT_CLOSE = "<context>", "</context>"
+CONTEXT_WORDS = 110  # keep inserted passages short: the model only sees 512 tokens
+NOT_FOUND = "nothing found"
 
 _OPS: dict[type, Callable] = {
     ast.Add: operator.add,
@@ -70,11 +78,41 @@ def calculator_call(text: str) -> str | None:
     return f"{RESULT_OPEN}{calculate(expression)}{RESULT_CLOSE}"
 
 
-def calculator_hook(tok) -> Callable[[list[int]], list[int]]:
-    """For Engine.stream: given the reply's ids so far, return ids to insert (or none)."""
+def context_block(passage: str | None) -> str:
+    """The text inserted after a search: the passage, trimmed, or 'nothing found'."""
+    if not passage:
+        return f"{CONTEXT_OPEN}{NOT_FOUND}{CONTEXT_CLOSE}"
+    words = passage.split()
+    text = " ".join(words[:CONTEXT_WORDS]) + (" ..." if len(words) > CONTEXT_WORDS else "")
+    return f"{CONTEXT_OPEN}{text}{CONTEXT_CLOSE}"
+
+
+def search_call(text: str, searcher) -> str | None:
+    """If ``text`` has just closed a search call, return the context block to insert."""
+    if searcher is None or not text.endswith(SEARCH_CLOSE):
+        return None
+    start = text.rfind(SEARCH_OPEN)
+    if start == -1:
+        return None
+    query = text[start + len(SEARCH_OPEN) : -len(SEARCH_CLOSE)].strip()[:200]
+    hits = searcher.search(query, k=1) if query else []
+    return context_block(hits[0] if hits else None)
+
+
+def tool_hook(tok, searcher=None) -> Callable[[list[int]], list[int]]:
+    """For Engine.stream: given the reply's ids so far, return ids to insert (or none).
+
+    Handles the calculator always, and search when a ``searcher`` (WikiSearch) is given.
+    """
 
     def hook(ids: list[int]) -> list[int]:
-        result = calculator_call(tok.decode(ids[-48:]))
+        tail = tok.decode(ids[-80:])
+        result = calculator_call(tail) or search_call(tail, searcher)
         return tok.encode_ordinary(result) if result else []
 
     return hook
+
+
+def calculator_hook(tok) -> Callable[[list[int]], list[int]]:
+    """Calculator only (kept for callers that don't use search)."""
+    return tool_hook(tok, None)

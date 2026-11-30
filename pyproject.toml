@@ -25,6 +25,8 @@ track = ["wandb>=0.17"]
 plot = ["matplotlib>=3.8"]
 # The chat web app (Phase 7).
 app = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27"]
+# Wikipedia search for the search tool (v1.3+): BM25 index with stemming.
+rag = ["bm25s>=0.2", "scipy>=1.11", "PyStemmer>=2.2"]
 dev = ["pytest>=8.0", "hypothesis>=6.100", "ruff>=0.6"]
 
 [tool.setuptools.packages.find]

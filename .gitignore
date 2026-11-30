@@ -11,6 +11,7 @@ __pycache__/
 # Leading slash = repo root only, so babygpt/data/ (code) is still tracked.
 /data/
 /out/
+/indexes/
 /dist/
 *.pt
 *.bin
