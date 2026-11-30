@@ -79,6 +79,7 @@ def create_app(
     tok: BPETokenizer,
     db_path: str | Path = ":memory:",
     rate_limit: int = 30,
+    memory_turns: int = 1,
     model_name: str = "BabyGPT",
     searcher=None,
 ) -> FastAPI:
@@ -136,7 +137,9 @@ def create_app(
             else:
                 conv_id = store.create_conversation(text)["id"]
             store.add_message(conv_id, "user", text)
-        history = store.messages(conv_id)
+        # A 42M model gets stuck repeating an earlier canned reply in long chats, so by
+        # default it only sees the latest question (memory_turns=1). Raise it for bigger models.
+        history = store.messages(conv_id)[-(2 * memory_turns - 1) :]
         # The system prompt is added to the prompt, not saved in the chat. Reasoning mode uses
         # the step-by-step instruction it was trained with; normal chat tells BabyGPT who it is.
         system = SYSTEM_THINK if req.reasoning else SYSTEM_PROMPT
