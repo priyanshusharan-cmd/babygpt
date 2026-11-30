@@ -112,3 +112,31 @@ def test_knows_matches_greedy_decoding(tiny_model):
     right = as_answer(greedy)
     wrong = as_answer([greedy[0] % 60 + 1, *greedy[1:]])  # first token changed
     assert knows(tiny_model, tok, [("Who?", right), ("Who?", wrong)]) == [True, False]
+
+
+def test_search_prefers_the_named_articles_lead_passage(tmp_path):
+    passages = [
+        "Mona Lisa: The Mona Lisa is a portrait painted by Leonardo da Vinci.",
+        "Mona Lisa: It hangs in the Louvre. Other articles about painting and painters.",
+        "Painting: Painting is putting paint on a surface. Painters painted the Mona Lisa.",
+    ]
+    index = WikiSearch.build(passages)
+    assert index.search("Who painted the Mona Lisa?")[0] == passages[0]
+    index.save(tmp_path / "idx")
+    assert (tmp_path / "idx" / "leads.json").exists()
+    assert WikiSearch.load(tmp_path / "idx").search("Mona Lisa painter")[0] == passages[0]
+
+
+def test_simple_questions_from_article_leads():
+    import random
+
+    from babygpt.data.simple_qa import conversation, lead_answer, usable_title
+
+    text = "Photosynthesis (/foʊtə/) is how plants make food. They use light. More text here."
+    assert lead_answer(text) == "Photosynthesis is how plants make food. They use light."
+    assert lead_answer("Mercury may refer to many things in different areas of life.") is None
+    assert not usable_title("1999") and not usable_title("List of rivers")
+    assert not usable_title("Hamlet")  # a facts-test subject
+    chat = conversation(random.Random(1), "Photosynthesis", text)
+    assert "Photosynthesis" in chat[0]["content"]
+    assert chat[1]["content"].endswith("They use light.")

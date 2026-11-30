@@ -68,6 +68,7 @@ class TrainConfig:
     device: str = "auto"
     dtype: str = "auto"
     compile: bool = False
+    beta: float = 0.1  # DPO only: how strongly preferences pull away from the reference
 
     def __post_init__(self) -> None:
         for name in (
