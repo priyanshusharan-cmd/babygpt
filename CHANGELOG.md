@@ -2,6 +2,30 @@
 
 All notable changes to BabyGPT. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-11-30
+
+Knowledge from Wikipedia, identity through the system prompt, a calculator tool. Model weights
+are attached to the GitHub Release.
+
+### Models
+- `babygpt-v1.2.0-base`: continued pretraining of v1.0.0 on ~2.0B new tokens (English
+  Wikipedia without stubs ~1.2B, fresh FineWeb-Edu ~0.6B, Simple English Wikipedia x2).
+  Facts test **30%** (v1.0.0: 12%). Val loss 3.096 on the new Wikipedia-heavy val set.
+- `babygpt-v1.2.0-chat`: fine-tuned on ~260K real chats, 40K factual questions, persona chats
+  and 40K maths. Step-by-step maths 55% (calculator problems 92%), HellaSwag 26.7%,
+  stop rate 52% on a chat test it never trained on, 0% token leaks.
+
+### Added
+- Identity through the system prompt: persona chats teach the model to answer from it.
+- Calculator tool: `<calc>expr</calc>` → `<result>value</result>` in the engine and app.
+- Held-out facts test; Wikipedia/Simple Wikipedia data blends; a preflight that runs every
+  pipeline step on a tiny scale before the long run.
+
+### Known issues
+- The chat model answers short fact questions with confident made-up names (facts test 4%):
+  the trivia Q&A data taught a short-answer format beyond what it knows. Planned fix (v1.2.1):
+  train short answers only on questions the base model gets right, "I'm not sure" otherwise.
+
 ## [1.1.0] - 2026-11-29
 
 Chat fine-tuning redone on the v1.0.0 base. Model weights are attached to the GitHub Release.
@@ -46,5 +70,6 @@ First full release. Model weights are attached to the GitHub Release.
 ## [0.1.0]
 - Character-level model on TinyShakespeare, byte-level BPE tokenizer.
 
+[1.2.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.2.0
 [1.1.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.1.0
 [1.0.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.0.0
