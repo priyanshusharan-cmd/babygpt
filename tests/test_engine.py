@@ -98,3 +98,13 @@ def test_seed_makes_stream_repeatable(tiny_model):
     a = Engine(tiny_model).generate([5, 6], max_new_tokens=8, seed=42)
     b = Engine(tiny_model).generate([5, 6], max_new_tokens=8, seed=42)
     assert a == b
+
+
+def test_repetition_penalty_ignores_prompt_tokens(tiny_model):
+    """Copying from the prompt is allowed: the penalty only sees the model's own tokens."""
+    prompt = [5, 6, 7, 8]
+    plain = Engine(tiny_model).generate(prompt, max_new_tokens=1, temperature=0)
+    penalised = Engine(tiny_model).generate(
+        prompt, max_new_tokens=1, temperature=0, repetition_penalty=100.0
+    )
+    assert plain == penalised  # nothing generated yet, so nothing to penalise

@@ -12,7 +12,7 @@ from typing import Any
 from babygpt.data.chat_format import render_prompt
 from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.inference.engine import Engine
-from babygpt.inference.tools import tool_hook
+from babygpt.inference.tools import inside_tool_call, tool_hook
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
@@ -49,6 +49,7 @@ def reply(
         repetition_penalty=repetition_penalty,
         stop_ids={end},
         tool=tool_hook(tok, searcher) if tools else None,
+        greedy_when=inside_tool_call(tok) if tools else None,
     )
     for event in events:
         out.append(event.id)
