@@ -2,6 +2,31 @@
 
 All notable changes to BabyGPT. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-11-30
+
+Look things up instead of guessing: a Wikipedia search tool. Fine-tuned on the v1.2.0 base;
+the chat model is attached to the GitHub Release.
+
+### Model
+- `babygpt-v1.3.0-chat`: facts test **52% with search** (10% without; v1.2.0: 4%), clean stop
+  rate **90%** on the held-out chat test, step-by-step maths 63% (calculator 94%), 0% leaks.
+
+### Added
+- Local Wikipedia search: BM25 over all of Simple English Wikipedia (487K passages), offline.
+  Build it with `python -m babygpt.rag.index`; the chat app uses it with `--index`.
+- Search tool: `<search>query</search>` → `<context>passage</context>`, answered from the passage.
+- Knowledge-aware short answers (the planned v1.2.1 fix): direct answers only for questions the
+  base model knows; otherwise search, or "I couldn't find it" instead of guessing.
+- Search training data from SQuAD 2.0 and trivia grounded in the index.
+
+### Fixed
+- The chat app's repetition penalty no longer penalises copying the question into a search,
+  and tool calls are written greedily, so search queries are copied exactly.
+
+### Known issues
+- Answers are only as good as the passage found: a search that lands on the wrong part of an
+  article leads to "not sure" or a wrong answer.
+
 ## [1.2.0] - 2026-11-30
 
 Knowledge from Wikipedia, identity through the system prompt, a calculator tool. Model weights
@@ -70,6 +95,7 @@ First full release. Model weights are attached to the GitHub Release.
 ## [0.1.0]
 - Character-level model on TinyShakespeare, byte-level BPE tokenizer.
 
+[1.3.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.3.0
 [1.2.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.2.0
 [1.1.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.1.0
 [1.0.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.0.0
