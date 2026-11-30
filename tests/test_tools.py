@@ -51,3 +51,15 @@ def test_calc_problems_answer_with_the_calculator():
         assert "<calc>" in text and extract_answer(text) == p.answer
         expr = text.split("<calc>")[1].split("</calc>")[0]
         assert calculate(expr) == str(p.answer)
+
+
+def test_inside_tool_call_detects_open_calls():
+    from babygpt.inference.tools import inside_tool_call
+    from babygpt.tokenizer.bpe import BPETokenizer
+
+    tok = BPETokenizer.train("search calc Hamlet " * 30, vocab_size=256 + 10 + 4)
+    check = inside_tool_call(tok)
+    assert check(tok.encode_ordinary("ok <search>Who wrote Ham"))
+    assert not check(tok.encode_ordinary("<search>Hamlet</search><context>x</context>It"))
+    assert check(tok.encode_ordinary("<calc>12 *"))
+    assert not check(tok.encode_ordinary("plain text"))

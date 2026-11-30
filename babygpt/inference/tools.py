@@ -113,6 +113,22 @@ def tool_hook(tok, searcher=None) -> Callable[[list[int]], list[int]]:
     return hook
 
 
+def inside_tool_call(tok) -> Callable[[list[int]], bool]:
+    """For Engine.stream(greedy_when=...): True while the model is writing a tool call.
+
+    A search query or calculation should be copied exactly, not sampled at random.
+    """
+
+    def check(ids: list[int]) -> bool:
+        tail = tok.decode(ids[-60:])
+        return any(
+            tail.rfind(open_) > tail.rfind(close)
+            for open_, close in ((SEARCH_OPEN, SEARCH_CLOSE), (CALC_OPEN, CALC_CLOSE))
+        )
+
+    return check
+
+
 def calculator_hook(tok) -> Callable[[list[int]], list[int]]:
     """Calculator only (kept for callers that don't use search)."""
     return tool_hook(tok, None)

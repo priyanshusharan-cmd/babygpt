@@ -29,7 +29,7 @@ from babygpt.data.chat_format import render_prompt
 from babygpt.data.identity import SYSTEM_PROMPT
 from babygpt.data.reasoning import SYSTEM_THINK
 from babygpt.inference.engine import Engine
-from babygpt.inference.tools import tool_hook
+from babygpt.inference.tools import inside_tool_call, tool_hook
 from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
@@ -159,6 +159,7 @@ def create_app(
                     # Numbers repeat in worked maths, so only discourage repeats in chat.
                     repetition_penalty=1.0 if req.reasoning else 1.1,
                     tool=calc,
+                    greedy_when=inside_tool_call(tok),
                 ):
                     ids.append(event.id)
                     full = tok.decode(ids)

@@ -83,12 +83,14 @@ class Engine:
         stop_ids: Iterable[int] = (),
         seed: int | None = None,
         tool: Callable[[list[int]], list[int]] | None = None,
+        greedy_when: Callable[[list[int]], bool] | None = None,
     ) -> Iterator[TokenEvent]:
         """Yield generated tokens one at a time. Stops before yielding a stop token.
 
         ``tool`` sees the reply's ids after every token and may return ids to insert
         (e.g. a calculator result). Inserted tokens are yielded with ``tool=True`` and
-        fed to the model as if it had written them.
+        fed to the model as if it had written them. ``greedy_when`` sees the reply so far
+        and can switch sampling off (temperature 0), e.g. while copying a search query.
         """
         if not prompt_ids:
             raise ValueError("prompt_ids must not be empty")
@@ -98,10 +100,15 @@ class Engine:
         ids = list(prompt_ids)[-self.block_size :]  # a prompt longer than the context is trimmed
         cache, logits = self._prefill(ids)
         reply: list[int] = []
+        # The repetition penalty only looks at tokens the model sampled itself. Copying from
+        # the prompt (a search query from the question) or from tool output (an answer from a
+        # Wikipedia passage) is what we want, so those tokens are never penalised.
+        sampled: list[int] = []
         while len(reply) < max_new_tokens:
             logits_cpu = logits.float().cpu()
+            temp = 0.0 if greedy_when is not None and greedy_when(reply) else temperature
             next_id = sample_next(
-                logits_cpu, temperature, top_k, top_p, repetition_penalty, ids[-64:], gen
+                logits_cpu, temp, top_k, top_p, repetition_penalty, sampled[-64:], gen
             )
             if next_id in stop:
                 return
@@ -111,6 +118,7 @@ class Engine:
             )
             feed = [next_id]
             reply.append(next_id)
+            sampled.append(next_id)
             for extra in tool(reply) if tool else []:
                 yield TokenEvent(extra, [], tool=True)
                 feed.append(extra)
