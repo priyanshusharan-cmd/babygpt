@@ -17,8 +17,13 @@ def main() -> None:
     parser.add_argument(
         "--index", default="indexes/simple_wiki", help="Wikipedia search index (if built)"
     )
+    parser.add_argument(
+        "--memory", type=int, default=1, help="past exchanges the model sees (1 = only the latest)"
+    )
     args = parser.parse_args()
-    app = create_app_from_checkpoint(args.ckpt, args.device, index=args.index, db_path=args.db)
+    app = create_app_from_checkpoint(
+        args.ckpt, args.device, index=args.index, db_path=args.db, memory_turns=args.memory
+    )
     print(f"BabyGPT chat on http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 
