@@ -4,7 +4,7 @@
 
 ![CI](https://github.com/priyanshusharan-cmd/babygpt/actions/workflows/ci.yml/badge.svg)
 
-**Latest release: [v1.2.0](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.2.0)**: 42M parameters, ~2.9B training tokens including ~1.2B of Wikipedia, identity through a system prompt, and a calculator tool. See the [CHANGELOG](CHANGELOG.md).
+**Latest release: [v1.3.0](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.3.0)**: 42M parameters, a local Wikipedia search tool (52% on the facts test with search, up from 4%), 90% clean stops, a calculator, and identity through a system prompt. See the [CHANGELOG](CHANGELOG.md).
 
 ## Results
 
@@ -18,6 +18,7 @@
 | **babygpt-v1.0.0-chat** | 42.3M | + 100K maths reasoning + SmolTalk | maths **93%** with thinking (25% without), **71%** clean stops, **0%** leaks · [report](reports/babygpt_v1.0.0.md) |
 | **babygpt-v1.2.0-base** | 42.3M | + 2.0B tokens (Wikipedia, FineWeb-Edu) | facts test **30%** (v1.0.0: 12%) · [changelog](CHANGELOG.md) |
 | **babygpt-v1.2.0-chat** | 42.3M | + 260K real chats, personas, maths | calculator maths **92%**, HellaSwag **26.7%**, **0%** leaks; short fact answers still unreliable |
+| **babygpt-v1.3.0-chat** | 42.3M | + Wikipedia search tool, SQuAD, knowledge-aware Q&A | facts **52%** with search, **90%** clean stops, calculator **94%**, **0%** leaks |
 | inference engine | — | — | KV cache: **3.4–8.3× faster**, ~100 tokens/s on a laptop CPU |
 
 All training ran on free T4 GPUs (Google Colab, then Kaggle for v1.0.0). See [MODEL_CARD.md](MODEL_CARD.md) for limitations.
@@ -51,11 +52,11 @@ uv pip install --python .venv/bin/python -e ".[data,app]"   # dataset tools + ch
 
 ## Chat with BabyGPT
 
-Download `babygpt-v1.2.0-chat.pt` from the [v1.2.0 release](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.2.0), then:
+Download `babygpt-v1.3.0-chat.pt` from the [v1.3.0 release](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.3.0), build the Wikipedia search index once (`python -m babygpt.rag.index`, needs the `rag` extra), then:
 
 ```bash
-.venv/bin/python -m server --ckpt babygpt-v1.2.0-chat.pt   # web app on http://127.0.0.1:8000
-.venv/bin/python -m babygpt.chat --ckpt babygpt-v1.2.0-chat.pt         # or chat in the terminal
+.venv/bin/python -m server --ckpt babygpt-v1.3.0-chat.pt   # web app on http://127.0.0.1:8000
+.venv/bin/python -m babygpt.chat --ckpt babygpt-v1.3.0-chat.pt         # or chat in the terminal
 ```
 
 The web app streams replies token by token, keeps chat history, and lets you hover any word
