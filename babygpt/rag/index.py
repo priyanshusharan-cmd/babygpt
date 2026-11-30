@@ -42,10 +42,29 @@ def _tokenize(texts: list[str]):
 
 
 class WikiSearch:
-    """Search passages by keywords. ``search("capital of Japan")`` -> best passages."""
+    """Search passages by keywords. ``search("capital of Japan")`` -> best passages.
 
-    def __init__(self, retriever) -> None:
+    Ranking: BM25 picks candidates; then, if the question names an article ("Who painted the
+    Mona Lisa?"), that article's lead passage (its opening summary) wins, because summaries
+    answer most simple questions. Leads are stored as ``leads.json`` next to the index.
+    """
+
+    CANDIDATES = 8
+
+    def __init__(self, retriever, leads: dict[str, int] | None = None) -> None:
         self.retriever = retriever
+        self.leads = leads if leads is not None else self._find_leads(retriever.corpus)
+
+    @staticmethod
+    def _text(item) -> str:
+        return item if isinstance(item, str) else item["text"]
+
+    @classmethod
+    def _find_leads(cls, corpus) -> dict[str, int]:
+        leads: dict[str, int] = {}
+        for i in range(len(corpus)):
+            leads.setdefault(cls._text(corpus[i]).split(":", 1)[0], i)
+        return leads
 
     @classmethod
     def build(cls, passages: list[str]) -> WikiSearch:
@@ -66,15 +85,45 @@ class WikiSearch:
 
     @classmethod
     def load(cls, path: str | Path) -> WikiSearch:
+        import json
+
         import bm25s
 
-        return cls(bm25s.BM25.load(str(path), load_corpus=True))
+        retriever = bm25s.BM25.load(str(path), load_corpus=True)
+        leads_file = Path(path) / "leads.json"
+        leads = json.loads(leads_file.read_text()) if leads_file.exists() else None
+        return cls(retriever, leads)
 
     def save(self, path: str | Path) -> None:
+        import json
+
         corpus = self.retriever.corpus
-        self.retriever.save(
-            str(path), corpus=[c if isinstance(c, str) else c["text"] for c in corpus]
-        )
+        self.retriever.save(str(path), corpus=[self._text(c) for c in corpus])
+        (Path(path) / "leads.json").write_text(json.dumps(self.leads))
+
+    def _rerank(self, query: str, hits: list[str]) -> list[str]:
+        """Prefer the lead passage of the longest article title named in the query."""
+        q = f" {re.sub(r'[^a-z0-9 ]', ' ', query.lower())} "
+        named = [
+            h.split(":", 1)[0]
+            for h in hits
+            if f" {re.sub(r'[^a-z0-9 ]', ' ', h.split(':', 1)[0].lower()).strip()} " in q
+        ]
+        if not named:
+            return hits
+        title = max(named, key=len)
+        lead = self._text(self.retriever.corpus[self.leads[title]]) if title in self.leads else None
+        if lead is None:
+            return hits
+        return [lead, *[h for h in hits if h != lead]]
+
+    def _retrieve(self, queries: list[str], k: int) -> list[list[str]]:
+        n = min(max(k, self.CANDIDATES), len(self.retriever.corpus))
+        results, _ = self.retriever.retrieve(_tokenize(queries), k=n, show_progress=False)
+        return [
+            self._rerank(q, [self._text(r) for r in row])[:k]
+            for q, row in zip(queries, results, strict=True)
+        ]
 
     def search(self, query: str, k: int = 1) -> list[str]:
         if not query.strip():
@@ -82,12 +131,10 @@ class WikiSearch:
         tokens = _tokenize([query])
         if not tokens.ids or not tokens.ids[0]:
             return []  # only stopwords
-        results, _ = self.retriever.retrieve(tokens, k=k, show_progress=False)
-        return [r if isinstance(r, str) else r["text"] for r in results[0]]
+        return self._retrieve([query], k)[0]
 
     def search_many(self, queries: list[str], k: int = 1) -> list[list[str]]:
-        results, _ = self.retriever.retrieve(_tokenize(queries), k=k, show_progress=False)
-        return [[r if isinstance(r, str) else r["text"] for r in row] for row in results]
+        return self._retrieve(queries, k)
 
 
 def wikipedia_articles(name: str = "simple-wikipedia") -> Iterator[tuple[str, str]]:
