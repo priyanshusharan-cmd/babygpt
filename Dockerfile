@@ -12,7 +12,7 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 COPY pyproject.toml README.md ./
 COPY babygpt ./babygpt
 COPY server ./server
-RUN pip install -e ".[app]"
+RUN pip install -e ".[app,rag]"
 
 EXPOSE 8000
 # Mount or copy the chat checkpoint to /app/out/sft_42m/best.pt

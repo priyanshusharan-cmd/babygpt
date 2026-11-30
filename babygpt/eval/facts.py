@@ -198,7 +198,7 @@ def is_correct(answer: str, accepted: list[str]) -> bool:
     return False
 
 
-def run(model, tok, base: bool = False) -> dict:
+def run(model, tok, base: bool = False, searcher=None) -> dict:
     import torch
 
     from babygpt.chat import reply
@@ -222,15 +222,16 @@ def run(model, tok, base: bool = False) -> dict:
                         {"role": "system", "content": SYSTEM_PROMPT},
                         {"role": "user", "content": question},
                     ],
-                    48,
+                    240 if searcher else 48,  # room for the inserted passage
                     temperature=0,
+                    searcher=searcher,
                 )
         results.append(
             {"subject": subject, "answer": answer, "correct": is_correct(answer, accepted)}
         )
     return {
         "accuracy": sum(r["correct"] for r in results) / len(results),
-        "mode": "base" if base else "chat",
+        "mode": "base" if base else ("chat+search" if searcher else "chat"),
         "results": results,
     }
 
@@ -244,10 +245,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--ckpt", required=True)
     parser.add_argument("--base", action="store_true", help="sentence completion (base models)")
     parser.add_argument("--out", default=None)
+    parser.add_argument("--index", default=None, help="Wikipedia search index: answer with search")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     args = parser.parse_args(argv)
     model, ckpt = load_model(args.ckpt, pick_device(args.device))
-    report = run(model, tokenizer_from_meta(ckpt["tokenizer"]), base=args.base)
+    searcher = None
+    if args.index:
+        from babygpt.rag.index import WikiSearch
+
+        searcher = WikiSearch.load(args.index)
+    report = run(model, tokenizer_from_meta(ckpt["tokenizer"]), base=args.base, searcher=searcher)
     print(f"facts ({report['mode']}): {report['accuracy']:.0%} of {len(FACTS)} correct")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
