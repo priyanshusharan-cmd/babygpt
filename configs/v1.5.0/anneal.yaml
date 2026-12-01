@@ -1,0 +1,32 @@
+# BabyGPT v1.5.0 annealing: a final pretraining stage on high-quality data with the learning
+# rate decaying to ~0 (the recipe behind SmolLM2 and MiniCPM's WSD schedule). Starts from the
+# v1.2.0 base and reads ~1.0B tokens: Cosmopedia v2 synthetic textbooks (45%), the most
+# educational FineWeb-Edu pages (30%), English Wikipedia's top articles again (13%), and
+# Simple Wikipedia x2 (12%). A second pass over the best data is normal in annealing.
+# 15,300 steps x 65,536 tokens, ~3.5 hours on Kaggle's two T4s.
+model:
+  vocab_size: 32768
+  block_size: 512
+  n_layer: 8
+  n_head: 8
+  d_model: 512
+  dropout: 0.0
+
+train:
+  dataset: anneal_v1_5
+  out_dir: out/v1.5.0/base
+  batch_size: 16
+  grad_accum_steps: 8
+  max_steps: 15300
+  lr: 0.0003
+  min_lr: 0.000003
+  warmup_steps: 300
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 1000
+  eval_steps: 20
+  log_interval: 50
+  seed: 1500
+  device: cuda
+  dtype: auto
+  compile: false

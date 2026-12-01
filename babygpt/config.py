@@ -69,6 +69,7 @@ class TrainConfig:
     dtype: str = "auto"
     compile: bool = False
     beta: float = 0.1  # DPO only: how strongly preferences pull away from the reference
+    sft_weight: float = 0.0  # DPO only: weight of the chosen replies' log-loss (RPO)
 
     def __post_init__(self) -> None:
         for name in (

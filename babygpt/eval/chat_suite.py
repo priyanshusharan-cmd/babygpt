@@ -26,21 +26,28 @@ def load_prompts(path: Path = PROMPTS_FILE) -> list[dict]:
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
 
 
-def run_suite(model, tok, prompts: list[dict], max_new_tokens: int = 200, searcher=None) -> dict:
+def run_suite(
+    model, tok, prompts: list[dict], max_new_tokens: int = 200, searcher=None, rag: str = "tool"
+) -> dict:
     torch.manual_seed(0)
     results = []
     for p in prompts:
         from babygpt.data.identity import SYSTEM_PROMPT
+        from babygpt.rag.context import retrieve, with_passage
 
         messages = p.get("messages") or [{"role": "user", "content": p["prompt"]}]
+        context = searcher is not None and rag == "context"
+        system = SYSTEM_PROMPT
+        if context:  # as in the chat app: look the question up first
+            system = with_passage(SYSTEM_PROMPT, retrieve(messages[-1]["content"], searcher))
         answer, stopped = reply(
             model,
             tok,
-            [{"role": "system", "content": SYSTEM_PROMPT}, *messages],  # as in the chat app
-            max_new_tokens + (160 if searcher else 0),  # room for an inserted passage
+            [{"role": "system", "content": system}, *messages],
+            max_new_tokens + (160 if searcher and not context else 0),
             temperature=0.4,
             repetition_penalty=1.1,
-            searcher=searcher,
+            searcher=None if context else searcher,
         )
         results.append(
             {
@@ -71,6 +78,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", required=True)
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     parser.add_argument("--index", default=None, help="Wikipedia search index (search on)")
+    parser.add_argument("--rag", default="tool", choices=["tool", "context"])
     args = parser.parse_args(argv)
     model, ckpt = load_model(args.ckpt, pick_device(args.device))
     searcher = None
@@ -79,7 +87,11 @@ def main(argv: list[str] | None = None) -> None:
 
         searcher = WikiSearch.load(args.index)
     report = run_suite(
-        model, tokenizer_from_meta(ckpt["tokenizer"]), load_prompts(), searcher=searcher
+        model,
+        tokenizer_from_meta(ckpt["tokenizer"]),
+        load_prompts(),
+        searcher=searcher,
+        rag=args.rag,
     )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, indent=2, ensure_ascii=False))

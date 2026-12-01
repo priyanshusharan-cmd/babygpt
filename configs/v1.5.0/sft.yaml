@@ -1,0 +1,21 @@
+# BabyGPT v1.5.0 fine-tuning on the annealed v1.5.0 base. Context-first RAG (the passage is
+# in the system prompt, RAFT-style with distractors), evidence-sentence answers, 40K
+# multi-turn chats that change topic, everyday conversations, 300K real chats, 60K maths.
+train:
+  dataset: sft_v1_5
+  out_dir: out/v1.5.0/sft
+  batch_size: 32
+  grad_accum_steps: 1
+  max_steps: 14000
+  lr: 0.0003
+  min_lr: 0.00003
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 1000
+  eval_steps: 20
+  log_interval: 50
+  seed: 1501
+  device: cuda
+  dtype: auto
+  compile: false

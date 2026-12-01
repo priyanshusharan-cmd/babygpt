@@ -198,11 +198,16 @@ def is_correct(answer: str, accepted: list[str]) -> bool:
     return False
 
 
-def run(model, tok, base: bool = False, searcher=None) -> dict:
+def run(model, tok, base: bool = False, searcher=None, rag: str = "tool") -> dict:
+    """``rag``: "tool" (the model calls <search>, v1.3-v1.4) or "context" (the passage is
+    looked up first and put in the system prompt, v1.5)."""
     import torch
 
     from babygpt.chat import reply
     from babygpt.data.identity import SYSTEM_PROMPT
+    from babygpt.rag.context import retrieve, with_passage
+
+    context = searcher is not None and rag == "context"
     from babygpt.inference.engine import Engine
     from babygpt.tokenizer.load import start_ids
 
@@ -219,19 +224,24 @@ def run(model, tok, base: bool = False, searcher=None) -> dict:
                     model,
                     tok,
                     [
-                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {
+                            "role": "system",
+                            "content": with_passage(SYSTEM_PROMPT, retrieve(question, searcher))
+                            if context
+                            else SYSTEM_PROMPT,
+                        },
                         {"role": "user", "content": question},
                     ],
-                    240 if searcher else 48,  # room for the inserted passage
+                    240 if searcher and not context else 64,  # room for an inserted passage
                     temperature=0,
-                    searcher=searcher,
+                    searcher=None if context else searcher,
                 )
         results.append(
             {"subject": subject, "answer": answer, "correct": is_correct(answer, accepted)}
         )
     return {
         "accuracy": sum(r["correct"] for r in results) / len(results),
-        "mode": "base" if base else ("chat+search" if searcher else "chat"),
+        "mode": "base" if base else (f"chat+search ({rag})" if searcher else "chat"),
         "results": results,
     }
 
@@ -246,6 +256,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--base", action="store_true", help="sentence completion (base models)")
     parser.add_argument("--out", default=None)
     parser.add_argument("--index", default=None, help="Wikipedia search index: answer with search")
+    parser.add_argument("--rag", default="tool", choices=["tool", "context"])
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     args = parser.parse_args(argv)
     model, ckpt = load_model(args.ckpt, pick_device(args.device))
@@ -254,7 +265,13 @@ def main(argv: list[str] | None = None) -> None:
         from babygpt.rag.index import WikiSearch
 
         searcher = WikiSearch.load(args.index)
-    report = run(model, tokenizer_from_meta(ckpt["tokenizer"]), base=args.base, searcher=searcher)
+    report = run(
+        model,
+        tokenizer_from_meta(ckpt["tokenizer"]),
+        base=args.base,
+        searcher=searcher,
+        rag=args.rag,
+    )
     print(f"facts ({report['mode']}): {report['accuracy']:.0%} of {len(FACTS)} correct")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

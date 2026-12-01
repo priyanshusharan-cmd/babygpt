@@ -20,9 +20,20 @@ def main() -> None:
     parser.add_argument(
         "--memory", type=int, default=1, help="past exchanges the model sees (1 = only the latest)"
     )
+    parser.add_argument(
+        "--rag",
+        default="context",
+        choices=["context", "tool"],
+        help="context: look the question up first (v1.5); tool: model calls <search> (v1.3-4)",
+    )
     args = parser.parse_args()
     app = create_app_from_checkpoint(
-        args.ckpt, args.device, index=args.index, db_path=args.db, memory_turns=args.memory
+        args.ckpt,
+        args.device,
+        index=args.index,
+        db_path=args.db,
+        memory_turns=args.memory,
+        rag=args.rag,
     )
     print(f"BabyGPT chat on http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
