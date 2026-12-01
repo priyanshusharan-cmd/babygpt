@@ -19,6 +19,7 @@
 | **babygpt-v1.2.0-base** | 42.3M | + 2.0B tokens (Wikipedia, FineWeb-Edu) | facts test **30%** (v1.0.0: 12%) · [changelog](CHANGELOG.md) |
 | **babygpt-v1.2.0-chat** | 42.3M | + 260K real chats, personas, maths | calculator maths **92%**, HellaSwag **26.7%**, **0%** leaks; short fact answers still unreliable |
 | **babygpt-v1.3.0-chat** | 42.3M | + Wikipedia search tool, SQuAD, knowledge-aware Q&A | facts **52%** with search, **90%** clean stops, calculator **94%**, **0%** leaks |
+| **babygpt-v1.4.0-chat** | 42.3M | + 150K simple Wikipedia questions, smarter search | facts **58%** with search, **94%** clean stops, calculator **96%** |
 | inference engine | — | — | KV cache: **3.4–8.3× faster**, ~100 tokens/s on a laptop CPU |
 
 All training ran on free T4 GPUs (Google Colab, then Kaggle for v1.0.0). See [MODEL_CARD.md](MODEL_CARD.md) for limitations.
