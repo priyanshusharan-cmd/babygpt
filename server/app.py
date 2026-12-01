@@ -31,6 +31,7 @@ from babygpt.data.reasoning import SYSTEM_THINK
 from babygpt.inference.engine import Engine
 from babygpt.inference.tools import inside_tool_call, tool_hook
 from babygpt.model.gpt import GPT
+from babygpt.rag.context import retrieve, with_passage
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.tokenizer.special import END
 from server.db import ChatStore
@@ -82,6 +83,7 @@ def create_app(
     memory_turns: int = 1,
     model_name: str = "BabyGPT",
     searcher=None,
+    rag: str = "context",
 ) -> FastAPI:
     """``searcher`` (a WikiSearch) lets the model look things up with <search> calls."""
     app = FastAPI(title="BabyGPT")
@@ -143,10 +145,13 @@ def create_app(
         # The system prompt is added to the prompt, not saved in the chat. Reasoning mode uses
         # the step-by-step instruction it was trained with; normal chat tells BabyGPT who it is.
         system = SYSTEM_THINK if req.reasoning else SYSTEM_PROMPT
+        if rag == "context" and not req.reasoning and history:
+            # Look the question up first and hand the passage to the model (v1.5).
+            system = with_passage(system, retrieve(history[-1]["content"], searcher))
         history = [{"role": "system", "content": system}, *history]
         prompt = render_prompt(history, tok)
 
-        calc = tool_hook(tok, searcher)
+        calc = tool_hook(tok, searcher if rag == "tool" else None)
 
         def stream() -> Iterator[str]:
             ids: list[int] = []

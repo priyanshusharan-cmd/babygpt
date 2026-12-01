@@ -1,0 +1,24 @@
+# BabyGPT v1.5.0 on-policy DPO: pairs of the model's own right and wrong answers (reading a
+# passage, maths). A small learning rate, beta 0.1, and an RPO term (sft_weight) that keeps
+# learning the right answers directly, so it can't drift the way v1.4's DPO did. The dev
+# check afterwards keeps this model only if it beats the fine-tuned one.
+train:
+  dataset: dpo_v1_5
+  out_dir: out/v1.5.0/dpo
+  batch_size: 16
+  grad_accum_steps: 1
+  max_steps: 1200
+  lr: 0.000001
+  min_lr: 0.0000001
+  warmup_steps: 50
+  weight_decay: 0.0
+  grad_clip: 1.0
+  eval_interval: 200
+  eval_steps: 20
+  log_interval: 50
+  seed: 1502
+  device: cuda
+  dtype: auto
+  compile: false
+  beta: 0.1
+  sft_weight: 0.2

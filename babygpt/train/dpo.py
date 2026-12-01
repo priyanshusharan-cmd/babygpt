@@ -60,14 +60,24 @@ def sequence_logprobs(model, x: torch.Tensor, mask: torch.Tensor) -> torch.Tenso
     return (token_logp * mask[:, 1:]).sum(-1)
 
 
-def dpo_loss(policy, ref, x, mask, beta: float) -> tuple[torch.Tensor, torch.Tensor]:
-    """Returns (loss, accuracy): how often the chosen reply wins under the implicit reward."""
+def dpo_loss(
+    policy, ref, x, mask, beta: float, sft_weight: float = 0.0
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Returns (loss, accuracy): how often the chosen reply wins under the implicit reward.
+
+    ``sft_weight`` > 0 adds the chosen replies' per-token log-loss (RPO-style), so the model
+    keeps learning the good answers directly and can't drift by just pushing bad ones down.
+    """
     b = x.size(0) // 2
     pol = sequence_logprobs(policy, x, mask)
     with torch.no_grad():
         refl = sequence_logprobs(ref, x, mask)
     margin = beta * ((pol[:b] - refl[:b]) - (pol[b:] - refl[b:]))
-    return -F.logsigmoid(margin).mean(), (margin > 0).float().mean()
+    loss = -F.logsigmoid(margin).mean()
+    if sft_weight > 0:
+        n_tokens = mask[:b, 1:].sum(-1).clamp(min=1)
+        loss = loss + sft_weight * (-(pol[:b] / n_tokens).mean())
+    return loss, (margin > 0).float().mean()
 
 
 def train_dpo(
@@ -125,7 +135,7 @@ def train_dpo(
         for i in range(0, min(len(val_rows), tc.eval_steps * batch_size), batch_size):
             x, m = collate(val_rows[i : i + batch_size], pad, device)
             with autocast():
-                loss, acc = dpo_loss(policy, ref, x, m, beta)
+                loss, acc = dpo_loss(policy, ref, x, m, beta, tc.sft_weight)
             losses.append(loss.item())
             accs.append(acc.item())
         policy.train()
@@ -157,7 +167,7 @@ def train_dpo(
             picks = torch.randint(len(train_rows), (batch_size,), generator=gen).tolist()
             x, m = collate([train_rows[i] for i in picks], pad, device)
             with ddp.maybe_no_sync(step_model, sync=micro == accum - 1), autocast():
-                loss, acc = dpo_loss(step_model, ref, x, m, beta)
+                loss, acc = dpo_loss(step_model, ref, x, m, beta, tc.sft_weight)
                 scaler.scale(loss / accum).backward()
         if tc.grad_clip > 0:
             scaler.unscale_(optimizer)

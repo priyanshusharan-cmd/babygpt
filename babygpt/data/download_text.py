@@ -23,7 +23,14 @@ DATASETS = {
     # Wikipedia articles start with their title, so names and facts end up side by side.
     "wikipedia": ("wikimedia/wikipedia", "20231101.en", "text"),
     "simple-wikipedia": ("wikimedia/wikipedia", "20231101.simple", "text"),
+    # High-quality data for the final "annealing" stage of pretraining (v1.5):
+    # synthetic textbooks, stories and how-tos written for small models (SmolLM's corpus) ...
+    "cosmopedia-v2": ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text"),
+    # ... and only the most educational FineWeb-Edu pages (classifier score 4 or 5 of 5).
+    "fineweb-edu-hq": ("HuggingFaceFW/fineweb-edu", "sample-10BT", "text"),
 }
+# Extra per-dataset row filters.
+FILTERS = {"fineweb-edu-hq": lambda row: row.get("int_score", 0) >= 4}
 
 
 def write_jsonl(docs: Iterable[str], out: Path, max_bytes: int) -> tuple[int, int]:
@@ -56,7 +63,10 @@ def stream_docs(name: str, min_chars: int = 0) -> Iterable[str]:
 
     repo, config, column = DATASETS[name]
     ds = load_dataset(repo, config, split="train", streaming=True)
+    keep = FILTERS.get(name)
     for row in ds:
+        if keep is not None and not keep(row):
+            continue
         text = row[column]
         if len(text) < min_chars:
             continue
