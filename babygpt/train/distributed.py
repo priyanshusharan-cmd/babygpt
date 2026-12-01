@@ -75,18 +75,21 @@ def gather(d: Dist, obj: Any) -> list[Any]:
 
 
 def split_batch(batch_size: int, grad_accum: int, world: int) -> tuple[int, int]:
-    """Share one optimizer step's work across processes, keeping the total batch the same.
+    """Share one optimizer step's work across any number of GPUs.
 
-    Prefers fewer accumulation steps per GPU (keeps each GPU's micro-batch big), and
-    otherwise splits the micro-batch itself.
+    The total batch (batch_size x grad_accum) stays the same when it divides evenly:
+    fewer accumulation steps per GPU first (keeps each GPU's micro-batch big), otherwise a
+    smaller micro-batch. When nothing divides (e.g. 3 GPUs), the closest split is used,
+    never smaller than the original total, so any GPU count works.
     """
     if grad_accum % world == 0:
         return batch_size, grad_accum // world
     if batch_size % world == 0:
         return batch_size // world, grad_accum
-    raise ValueError(
-        f"batch_size {batch_size} x grad_accum_steps {grad_accum} can't be split over {world} GPUs"
-    )
+    total = batch_size * grad_accum
+    per_gpu = -(-total // world)  # ceil
+    accum = max(1, -(-per_gpu // batch_size))
+    return -(-per_gpu // accum), accum
 
 
 def wrap(d: Dist, model: torch.nn.Module) -> torch.nn.Module:

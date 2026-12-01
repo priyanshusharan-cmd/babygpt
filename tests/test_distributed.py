@@ -10,7 +10,6 @@ import sys
 import textwrap
 
 import numpy as np
-import pytest
 
 from babygpt.train import checkpoint
 from babygpt.train.distributed import split_batch
@@ -38,8 +37,10 @@ def test_split_batch_keeps_the_total():
     assert split_batch(16, 8, 2) == (16, 4)  # fewer accumulation steps per GPU
     assert split_batch(32, 1, 2) == (16, 1)  # or a smaller micro-batch
     assert split_batch(32, 1, 1) == (32, 1)
-    with pytest.raises(ValueError):
-        split_batch(3, 1, 2)
+    for batch, accum, world in [(3, 1, 2), (16, 8, 3), (32, 1, 3), (16, 8, 5), (16, 8, 6)]:
+        b, a = split_batch(batch, accum, world)
+        total = batch * accum
+        assert total <= b * a * world < total + b * world  # close to the same total batch
 
 
 def test_ddp_gradients_match_one_process(tmp_path):
