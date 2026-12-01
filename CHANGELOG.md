@@ -2,6 +2,26 @@
 
 All notable changes to BabyGPT. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-11-30
+
+Simple questions, smarter search, and a DPO experiment. Fine-tuned on the v1.2.0 base.
+
+### Models
+- `babygpt-v1.4.0-chat` (recommended, before DPO): facts **58% with search** (v1.3.0: 56% with
+  the same search), clean stop rate **94%**, step-by-step maths 64% (calculator 96%).
+- `babygpt-v1.4.0-dpo` (experiment): facts 44% with search, maths 36%. Kept for reference.
+
+### Added
+- ~150K simple questions ("What is X?", "Who was X?") from Simple Wikipedia article openings.
+- Search prefers the opening summary of the article a question names.
+- DPO preference tuning written from scratch (pairs builder and trainer with a reference model).
+- Chat app: `--memory N`; by default the model sees only the latest question, which stops it
+  repeating a canned reply for the rest of a chat.
+
+### Findings
+- DPO with made-up "bad" replies backfired: the model told the pairs apart 99% of the time from
+  style alone, learned to reply shorter, and lost facts and maths. v1.5.0 uses on-policy pairs.
+
 ## [1.3.0] - 2026-11-30
 
 Look things up instead of guessing: a Wikipedia search tool. Fine-tuned on the v1.2.0 base;
@@ -95,6 +115,7 @@ First full release. Model weights are attached to the GitHub Release.
 ## [0.1.0]
 - Character-level model on TinyShakespeare, byte-level BPE tokenizer.
 
+[1.4.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.4.0
 [1.3.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.3.0
 [1.2.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.2.0
 [1.1.0]: https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.1.0
