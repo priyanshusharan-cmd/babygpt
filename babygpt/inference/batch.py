@@ -43,7 +43,7 @@ def sample_batch(
                 continue
             x = torch.tensor([prompts[i] for i in chunk], device=device)
             cache = model.new_kv_cache(len(chunk))
-            logits, _ = model(x, kv_cache=cache)
+            logits, _ = model(x, kv_cache=cache, last_only=True)
             logits = logits[:, -1].float()
             replies: list[list[int]] = [[] for _ in chunk]
             done = [False] * len(chunk)

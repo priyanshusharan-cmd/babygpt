@@ -143,3 +143,18 @@ def test_on_policy_pairs_only_differ_in_correctness(monkeypatch):
     assert first and first[0][1] == "It is Tokyo." and first[0][2] == "Kyoto."
     assert all(p[1] != p[2] for p in pairs)
     assert torch.is_grad_enabled()
+
+
+def test_last_only_logits_match_the_full_forward():
+    import torch
+
+    from babygpt.config import ModelConfig
+    from babygpt.model.gpt import GPT
+
+    torch.manual_seed(0)
+    model = GPT(ModelConfig(vocab_size=64, block_size=16, n_layer=2, n_head=2, d_model=32)).eval()
+    x = torch.randint(0, 64, (3, 10))
+    full, _ = model(x)
+    last, _ = model(x, kv_cache=model.new_kv_cache(3), last_only=True)
+    assert last.shape == (3, 1, 64)
+    assert torch.allclose(full[:, -1], last[:, 0], atol=1e-5)

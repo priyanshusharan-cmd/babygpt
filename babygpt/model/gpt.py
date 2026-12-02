@@ -89,11 +89,14 @@ class GPT(nn.Module):
         idx: torch.Tensor,
         targets: torch.Tensor | None = None,
         kv_cache: KVCache | None = None,
+        last_only: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         """idx: (B, T) token ids. Returns logits (B, T, vocab) and, given targets, the loss.
 
         With ``kv_cache``, idx holds only the *new* tokens; their positions continue from
         what the cache already holds. This is the classic bug spot: forgetting that offset.
+        ``last_only`` returns logits for the last position only (B, 1, vocab): a prompt's
+        full logits are B x T x 32K floats, which is gigabytes for a batch of long prompts.
         """
         B, T = idx.shape
         start = kv_cache.pos if kv_cache is not None else 0
@@ -107,6 +110,8 @@ class GPT(nn.Module):
             x = block(x, kv_cache, i)
         if kv_cache is not None:
             kv_cache.advance(T)
+        if last_only:
+            x = x[:, -1:]
         logits = self.lm_head(self.ln_f(x))
 
         loss = None
