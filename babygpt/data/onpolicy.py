@@ -97,7 +97,9 @@ def is_right(item: dict, text: str) -> bool:
     return item["gold"].lower() in lowered and "not sure" not in lowered
 
 
-def build_pairs(model, tok, items: list[dict], k: int, seed: int, budgets: dict[str, int]):
+def build_pairs(
+    model, tok, items: list[dict], k: int, seed: int, budgets: dict[str, int], batch_size: int = 32
+):
     """Sample ``k`` replies per item; return preference pairs and per-kind accuracy."""
     from babygpt.inference.batch import sample_batch
 
@@ -109,7 +111,7 @@ def build_pairs(model, tok, items: list[dict], k: int, seed: int, budgets: dict[
         idx = [i for i in keep if items[i]["kind"] == kind]
         for s in range(k):
             outs = sample_batch(model, [prompts[i] for i in idx], budget, end,
-                                temperature=0.9, seed=seed + s)  # fmt: skip
+                                temperature=0.9, seed=seed + s, batch_size=batch_size)  # fmt: skip
             for i, ids in zip(idx, outs, strict=True):
                 samples[i].append(tok.decode(ids).strip())
     rng = random.Random(seed)
@@ -146,6 +148,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--n-maths", type=int, default=3000)
     parser.add_argument("--k", type=int, default=4, help="samples per question")
     parser.add_argument("--seed", type=int, default=150)
+    parser.add_argument("--batch-size", type=int, default=32, help="replies sampled at once")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     args = parser.parse_args(argv)
 
@@ -154,7 +157,8 @@ def main(argv: list[str] | None = None) -> None:
     searcher = WikiSearch.load(args.index)
     items = qa_items(args.n_qa, args.known_qa, searcher, args.seed)
     items += maths_items(args.n_maths, args.seed)
-    pairs, accuracy = build_pairs(model, tok, items, args.k, args.seed, {"qa": 80, "maths": 320})
+    pairs, accuracy = build_pairs(model, tok, items, args.k, args.seed, {"qa": 80, "maths": 320},
+                                  args.batch_size)  # fmt: skip
     rows = [t for p in pairs if (t := tokenize_pair(p, tok, model.config.block_size))]
     random.Random(args.seed).shuffle(rows)
     n_val = max(1, len(rows) // 50)
