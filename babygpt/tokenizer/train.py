@@ -14,7 +14,7 @@ import argparse
 import time
 from pathlib import Path
 
-from babygpt.tokenizer.bpe import BPETokenizer
+from babygpt.tokenizer.bpe import DIGIT_SPLIT_PATTERN, GPT4_SPLIT_PATTERN, BPETokenizer
 
 
 def bytes_per_token(text: str, n_tokens: int) -> float:
@@ -44,6 +44,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", required=True, help="where to save the tokenizer JSON")
     parser.add_argument("--max-mb", type=float, default=100, help="cap on training text")
     parser.add_argument("--holdout", type=float, default=0.05, help="fraction held out")
+    parser.add_argument(
+        "--digits",
+        choices=["grouped", "single"],
+        default="grouped",
+        help="numbers in chunks of up to 3 digits (v1) or one token per digit (v2)",
+    )
     args = parser.parse_args(argv)
 
     text = read_inputs(args.input, int(args.max_mb * 1e6))
@@ -52,7 +58,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"training on {len(train_text) / 1e6:.1f}M characters, vocab {args.vocab:,}")
 
     t0 = time.time()
-    tok = BPETokenizer.train(train_text, args.vocab)
+    pattern = DIGIT_SPLIT_PATTERN if args.digits == "single" else GPT4_SPLIT_PATTERN
+    tok = BPETokenizer.train(train_text, args.vocab, pattern=pattern)
     print(f"learned {len(tok.merges):,} merges in {time.time() - t0:.1f}s")
     tok.save(args.out)
     print(f"saved {args.out} (vocab {tok.vocab_size:,}, fingerprint {tok.fingerprint()})")
