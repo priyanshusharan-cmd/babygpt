@@ -30,9 +30,9 @@ from babygpt.model.gpt import GPT
 from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.train import checkpoint
 from babygpt.train import distributed as ddp
-from babygpt.train.optim import make_optimizer
+from babygpt.train.optim import optimizer_for
 from babygpt.train.pretrain import make_autocast
-from babygpt.train.schedule import get_lr
+from babygpt.train.schedule import lr_at, set_lr
 from babygpt.utils import pick_dtype, set_seed
 
 SAMPLE_PROMPTS = [
@@ -84,7 +84,7 @@ def finetune(
     if meta["fingerprint"] != tok.fingerprint():
         raise ValueError("chat data was tokenized with a different tokenizer than the base model")
 
-    optimizer = make_optimizer(model, tc.lr, tc.weight_decay, device)
+    optimizer = optimizer_for(model, tc, device)
     scaler = torch.amp.GradScaler(device.type, enabled=dtype == torch.float16)
     gen = torch.Generator().manual_seed(tc.seed + dist.rank)  # different batches per GPU
     step_model = ddp.wrap(dist, model)
@@ -141,9 +141,8 @@ def finetune(
 
     t0 = time.time()
     for step in range(tc.max_steps):
-        lr = get_lr(step, tc.lr, tc.min_lr, tc.warmup_steps, tc.max_steps)
-        for g in optimizer.param_groups:
-            g["lr"] = lr
+        lr = lr_at(tc, step)
+        set_lr(optimizer, lr, tc.lr)
         if step % tc.eval_interval == 0:
             evaluate(step, lr)
         for micro in range(accum):

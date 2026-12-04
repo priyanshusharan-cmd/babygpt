@@ -70,6 +70,12 @@ class TrainConfig:
     compile: bool = False
     beta: float = 0.1  # DPO only: how strongly preferences pull away from the reference
     sft_weight: float = 0.0  # DPO only: weight of the chosen replies' log-loss (RPO)
+    optimizer: str = "adamw"  # or "muon": Muon for block matrices, AdamW (lr) for the rest
+    muon_lr: float = 0.02
+    muon_momentum: float = 0.95
+    muon_weight_decay: float = 0.0
+    schedule: str = "cosine"  # or "wsd": warmup, stable, then decay over decay_steps
+    decay_steps: int = 0
 
     def __post_init__(self) -> None:
         for name in (
@@ -97,6 +103,16 @@ class TrainConfig:
         if self.device not in DEVICES:
             raise ConfigError(f"device must be one of {DEVICES}, got {self.device!r}")
         _require_bool("compile", self.compile)
+        if self.optimizer not in ("adamw", "muon"):
+            raise ConfigError(f"optimizer must be 'adamw' or 'muon', got {self.optimizer!r}")
+        if self.schedule not in ("cosine", "wsd"):
+            raise ConfigError(f"schedule must be 'cosine' or 'wsd', got {self.schedule!r}")
+        if isinstance(self.decay_steps, bool) or not isinstance(self.decay_steps, int):
+            raise ConfigError(f"decay_steps must be an integer, got {self.decay_steps!r}")
+        if not 0 <= self.decay_steps <= self.max_steps:
+            raise ConfigError(f"need 0 <= decay_steps <= max_steps, got {self.decay_steps}")
+        if self.muon_lr <= 0 or not 0 <= self.muon_momentum < 1 or self.muon_weight_decay < 0:
+            raise ConfigError("need muon_lr > 0, 0 <= muon_momentum < 1, muon_weight_decay >= 0")
 
 
 @dataclass
