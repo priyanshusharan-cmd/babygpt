@@ -31,6 +31,14 @@ class ModelConfig:
     dropout: float = 0.0
     bias: bool = True  # biases in Linear and LayerNorm layers, as in GPT-2
     fused_attention: bool = True  # PyTorch's fused kernel; False uses the hand-written math
+    # v2 architecture switches. The defaults are v1's GPT-2 design, so v1 checkpoints load.
+    n_kv_head: int = 0  # key/value heads for grouped-query attention; 0 = one per query head
+    pos_emb: str = "learned"  # "learned" position embeddings or "rope" (rotary)
+    rope_theta: float = 10000.0
+    norm: str = "layernorm"  # or "rmsnorm"
+    mlp: str = "gelu"  # or "swiglu"
+    ffn_hidden: int = 0  # MLP hidden size; 0 = 4 x d_model (gelu) or ~8/3 x d_model (swiglu)
+    qk_norm: bool = False  # RMSNorm on queries and keys: bounded attention logits
 
     def __post_init__(self) -> None:
         for name in ("vocab_size", "block_size", "n_layer", "n_head", "d_model"):
@@ -39,6 +47,26 @@ class ModelConfig:
             raise ConfigError(
                 f"d_model ({self.d_model}) must be divisible by n_head ({self.n_head})"
             )
+        for name in ("n_kv_head", "ffn_hidden"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ConfigError(f"{name} must be an integer >= 0, got {value!r}")
+        if self.n_head % self.kv_heads != 0:
+            raise ConfigError(
+                f"n_head ({self.n_head}) must be divisible by n_kv_head ({self.kv_heads})"
+            )
+        for name, choices in (
+            ("pos_emb", ("learned", "rope")),
+            ("norm", ("layernorm", "rmsnorm")),
+            ("mlp", ("gelu", "swiglu")),
+        ):
+            if getattr(self, name) not in choices:
+                raise ConfigError(f"{name} must be one of {choices}, got {getattr(self, name)!r}")
+        if self.pos_emb == "rope" and self.head_dim % 2:
+            raise ConfigError(f"RoPE needs an even head size, got {self.head_dim}")
+        if self.rope_theta <= 0:
+            raise ConfigError(f"rope_theta must be positive, got {self.rope_theta}")
+        _require_bool("qk_norm", self.qk_norm)
         if not 0.0 <= self.dropout < 1.0:
             raise ConfigError(f"dropout must be in [0, 1), got {self.dropout}")
         _require_bool("bias", self.bias)
@@ -47,6 +75,18 @@ class ModelConfig:
     @property
     def head_dim(self) -> int:
         return self.d_model // self.n_head
+
+    @property
+    def kv_heads(self) -> int:
+        return self.n_kv_head or self.n_head
+
+    @property
+    def mlp_hidden(self) -> int:
+        if self.ffn_hidden:
+            return self.ffn_hidden
+        if self.mlp == "gelu":
+            return 4 * self.d_model
+        return -(-8 * self.d_model // 3 // 64) * 64  # ~8/3 d, rounded up to a multiple of 64
 
 
 @dataclass
