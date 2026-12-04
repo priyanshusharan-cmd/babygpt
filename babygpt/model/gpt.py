@@ -1,7 +1,10 @@
-"""The BabyGPT model: a decoder-only transformer in the style of GPT-2.
+"""The BabyGPT model: a decoder-only transformer.
 
-tokens -> token + position embeddings -> N x Block -> LayerNorm -> logits over the vocab
-Each Block is: x + Attention(LayerNorm(x)), then x + MLP(LayerNorm(x)) ("pre-norm").
+tokens -> token (+ position) embeddings -> N x Block -> norm -> logits over the vocab
+Each Block is: x + Attention(norm(x)), then x + MLP(norm(x)) ("pre-norm").
+
+v1 is GPT-2 style (learned positions, LayerNorm, GELU). v2 is Llama style: RoPE, RMSNorm,
+SwiGLU, grouped-query attention and QK-norm, all switched on in ModelConfig.
 """
 
 from __future__ import annotations
@@ -14,33 +17,51 @@ from torch import nn
 
 from babygpt.config import ModelConfig
 from babygpt.inference.kv_cache import KVCache
-from babygpt.model.attention import CausalSelfAttention
+from babygpt.model.attention import CausalSelfAttention, make_norm, rope_tables
 
 
 class MLP(nn.Module):
     def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
-        self.fc = nn.Linear(cfg.d_model, 4 * cfg.d_model, bias=cfg.bias)
+        self.fc = nn.Linear(cfg.d_model, cfg.mlp_hidden, bias=cfg.bias)
         self.act = nn.GELU(approximate="tanh")  # the GELU variant GPT-2 used
-        self.proj = nn.Linear(4 * cfg.d_model, cfg.d_model, bias=cfg.bias)
+        self.proj = nn.Linear(cfg.mlp_hidden, cfg.d_model, bias=cfg.bias)
         self.drop = nn.Dropout(cfg.dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.drop(self.proj(self.act(self.fc(x))))
 
 
+class SwiGLU(nn.Module):
+    """silu(gate) * up, then down: a gated MLP (Llama, v2). One matmul makes gate and up."""
+
+    def __init__(self, cfg: ModelConfig) -> None:
+        super().__init__()
+        self.fc = nn.Linear(cfg.d_model, 2 * cfg.mlp_hidden, bias=cfg.bias)
+        self.proj = nn.Linear(cfg.mlp_hidden, cfg.d_model, bias=cfg.bias)
+        self.drop = nn.Dropout(cfg.dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        gate, up = self.fc(x).chunk(2, dim=-1)
+        return self.drop(self.proj(F.silu(gate) * up))
+
+
 class Block(nn.Module):
     def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
-        self.ln1 = nn.LayerNorm(cfg.d_model, bias=cfg.bias)
+        self.ln1 = make_norm(cfg, cfg.d_model)
         self.attn = CausalSelfAttention(cfg)
-        self.ln2 = nn.LayerNorm(cfg.d_model, bias=cfg.bias)
-        self.mlp = MLP(cfg)
+        self.ln2 = make_norm(cfg, cfg.d_model)
+        self.mlp = SwiGLU(cfg) if cfg.mlp == "swiglu" else MLP(cfg)
 
     def forward(
-        self, x: torch.Tensor, cache: KVCache | None = None, layer: int = 0
+        self,
+        x: torch.Tensor,
+        cache: KVCache | None = None,
+        layer: int = 0,
+        rope: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> torch.Tensor:
-        x = x + self.attn(self.ln1(x), cache, layer)  # tokens exchange information
+        x = x + self.attn(self.ln1(x), cache, layer, rope)  # tokens exchange information
         x = x + self.mlp(self.ln2(x))  # each token is processed on its own
         return x
 
@@ -50,10 +71,18 @@ class GPT(nn.Module):
         super().__init__()
         self.config = cfg
         self.wte = nn.Embedding(cfg.vocab_size, cfg.d_model)  # token embeddings
-        self.wpe = nn.Embedding(cfg.block_size, cfg.d_model)  # learned position embeddings
+        self.rope = cfg.pos_emb == "rope"
+        if self.rope:
+            # Not saved in checkpoints: rebuilt from the config, so the context can grow
+            # between training stages (1024 -> 2048) without changing any weights.
+            cos, sin = rope_tables(cfg)
+            self.register_buffer("rope_cos", cos, persistent=False)
+            self.register_buffer("rope_sin", sin, persistent=False)
+        else:
+            self.wpe = nn.Embedding(cfg.block_size, cfg.d_model)  # learned position embeddings
         self.drop = nn.Dropout(cfg.dropout)
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.n_layer))
-        self.ln_f = nn.LayerNorm(cfg.d_model, bias=cfg.bias)
+        self.ln_f = make_norm(cfg, cfg.d_model)
         self.lm_head = nn.Linear(cfg.d_model, cfg.vocab_size, bias=False)
         # Weight tying: the output layer reuses the token embedding matrix.
         # Saves vocab x d_model parameters and usually trains a little better.
@@ -82,7 +111,9 @@ class GPT(nn.Module):
     def new_kv_cache(self, batch_size: int = 1) -> KVCache:
         c = self.config
         p = next(self.parameters())
-        return KVCache(c.n_layer, batch_size, c.n_head, c.block_size, c.head_dim, p.device, p.dtype)
+        return KVCache(
+            c.n_layer, batch_size, c.kv_heads, c.block_size, c.head_dim, p.device, p.dtype
+        )
 
     def forward(
         self,
@@ -104,10 +135,15 @@ class GPT(nn.Module):
             raise ValueError(
                 f"sequence of {start + T} tokens exceeds block_size {self.config.block_size}"
             )
-        pos = torch.arange(start, start + T, device=idx.device)
-        x = self.drop(self.wte(idx) + self.wpe(pos))
+        rope = None
+        if self.rope:
+            rope = (self.rope_cos[start : start + T], self.rope_sin[start : start + T])
+            x = self.drop(self.wte(idx))
+        else:
+            pos = torch.arange(start, start + T, device=idx.device)
+            x = self.drop(self.wte(idx) + self.wpe(pos))
         for i, block in enumerate(self.blocks):
-            x = block(x, kv_cache, i)
+            x = block(x, kv_cache, i, rope)
         if kv_cache is not None:
             kv_cache.advance(T)
         if last_only:
