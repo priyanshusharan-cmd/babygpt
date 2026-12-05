@@ -124,8 +124,13 @@ class ChatData:
         generator: torch.Generator | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         picks = torch.randint(len(self), (batch_size,), generator=generator).tolist()
-        x = np.full((batch_size, block_size), self.pad_id, dtype=np.int64)
-        y = np.full((batch_size, block_size), -100, dtype=np.int64)
+        # Pad only to the longest conversation in this batch, not the whole context: most
+        # chats are far shorter than 2048 tokens, and padding is wasted compute. Padding
+        # sits after the text and is masked out, so the result is the same.
+        lengths = [min(self.offsets[i + 1] - self.offsets[i], block_size + 1) - 1 for i in picks]
+        width = max(1, max(lengths))
+        x = np.full((batch_size, width), self.pad_id, dtype=np.int64)
+        y = np.full((batch_size, width), -100, dtype=np.int64)
         for row, i in enumerate(picks):
             a, b = self.offsets[i], min(self.offsets[i + 1], self.offsets[i] + block_size + 1)
             ids = self.ids[a:b].astype(np.int64)

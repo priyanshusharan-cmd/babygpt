@@ -1,0 +1,35 @@
+# v2 ablation (v1): a ~40M model, 1,150 steps x 131,072 tokens (150M tokens) of the v2
+# data, cosine schedule. The three ablate_* runs differ only in architecture/optimizer, so
+# their val losses show what each v2 change is worth before the 100-hour run.
+model:
+  vocab_size: 32768
+  block_size: 1024
+  n_layer: 8
+  n_head: 8
+  d_model: 512
+  bias: true
+  pos_emb: learned
+  norm: layernorm
+  mlp: gelu
+  qk_norm: false
+  dropout: 0.0
+
+train:
+  dataset: v2_main
+  out_dir: out/v2.0/ablate_v1
+  batch_size: 16
+  grad_accum_steps: 8
+  max_steps: 1150
+  lr: 0.0006
+  min_lr: 0.00006
+  optimizer: adamw
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  eval_steps: 20
+  log_interval: 50
+  seed: 2010
+  device: cuda
+  dtype: auto
+  compile: false

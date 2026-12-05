@@ -16,13 +16,16 @@ from __future__ import annotations
 
 import ast
 import operator
+import os
 from collections.abc import Callable
 
 CALC_OPEN, CALC_CLOSE = "<calc>", "</calc>"
 RESULT_OPEN, RESULT_CLOSE = "<result>", "</result>"
 SEARCH_OPEN, SEARCH_CLOSE = "<search>", "</search>"
 CONTEXT_OPEN, CONTEXT_CLOSE = "<context>", "</context>"
-CONTEXT_WORDS = 110  # keep inserted passages short: the model only sees 512 tokens
+# Words of a search result inserted into the chat. v1 sees only 512 tokens, so 110; v2 sees
+# 2048 and its scripts set BABYGPT_CONTEXT_WORDS=250 (more of the article, more answers).
+CONTEXT_WORDS = int(os.environ.get("BABYGPT_CONTEXT_WORDS", "110"))
 NOT_FOUND = "nothing found"
 
 _OPS: dict[type, Callable] = {

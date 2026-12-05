@@ -15,6 +15,7 @@ here: they come from Wikipedia pretraining and real factual questions (factual_q
 
 from __future__ import annotations
 
+import os
 import random
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -28,8 +29,13 @@ class Persona:
     params: str  # e.g. "42 million"
 
 
+# The model's size goes in its system prompt. v1 is 42M; v2's scripts and app set
+# BABYGPT_PARAMS="125 million".
 BABYGPT = Persona(
-    "BabyGPT", "Priyanshu Sharan", "a small language model trained from scratch", "42 million"
+    "BabyGPT",
+    "Priyanshu Sharan",
+    "a small language model trained from scratch",
+    os.environ.get("BABYGPT_PARAMS", "42 million"),
 )
 
 NAMES = [
@@ -49,7 +55,7 @@ KINDS = [
     "an experimental language model",
     "a friendly AI helper",
 ]
-PARAMS = ["10 million", "25 million", "42 million", "60 million", "124 million", "350 million"]
+PARAMS = ["10 million", "25 million", "42 million", "60 million", "125 million", "350 million"]
 
 
 def random_persona(rng: random.Random) -> Persona:

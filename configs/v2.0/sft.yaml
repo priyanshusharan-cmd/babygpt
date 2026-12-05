@@ -1,0 +1,22 @@
+# BabyGPT v2.0 chat fine-tuning on the annealed base, with v1.4's proven mix (the best v1
+# chat recipe): real chats, step-by-step maths, the Wikipedia search tool, calculator,
+# simple questions, identity, and "I don't know" for facts the base doesn't know.
+# Conversations up to 2048 tokens; batches are padded only to their longest chat.
+train:
+  dataset: sft_v2
+  out_dir: out/v2.0/sft
+  batch_size: 32
+  grad_accum_steps: 1
+  max_steps: 12000
+  lr: 0.0003
+  min_lr: 0.00003
+  warmup_steps: 200
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 500
+  eval_steps: 20
+  log_interval: 50
+  seed: 2002
+  device: cuda
+  dtype: auto
+  compile: false

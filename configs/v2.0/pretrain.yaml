@@ -1,0 +1,46 @@
+# BabyGPT v2.0 main pretraining: 125M parameters (SmolLM2-135M's shape), from scratch on
+# 7.2B tokens of English + maths (FineWeb-Edu, DCLM, Wikipedia, Cosmopedia, FineMath).
+# Muon for the block matrices, AdamW (lr) for embeddings and norms. WSD schedule with no
+# decay here: the learning rate stays at its peak, and the decay is its own stage
+# (anneal.yaml). This run's last latest.pt is stable.pt, the checkpoint every v2.x release
+# continues from. 13,700 steps x 524,288 tokens; ~100 hours on Kaggle's 2x T4, run in
+# 11-hour sessions with --hours 11 --resume.
+model:
+  vocab_size: 32768
+  block_size: 1024
+  n_layer: 30
+  n_head: 9
+  n_kv_head: 3
+  d_model: 576
+  dropout: 0.0
+  bias: false
+  pos_emb: rope
+  rope_theta: 10000.0
+  norm: rmsnorm
+  mlp: swiglu
+  qk_norm: true
+
+train:
+  dataset: v2_main
+  out_dir: out/v2.0/pretrain
+  batch_size: 8
+  grad_accum_steps: 64
+  max_steps: 13700
+  lr: 0.003
+  min_lr: 0.00003
+  warmup_steps: 500
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  eval_steps: 20
+  log_interval: 25
+  seed: 2000
+  device: cuda
+  dtype: auto
+  compile: false
+  optimizer: muon
+  muon_lr: 0.02
+  muon_momentum: 0.95
+  muon_weight_decay: 0.01
+  schedule: wsd
+  decay_steps: 0

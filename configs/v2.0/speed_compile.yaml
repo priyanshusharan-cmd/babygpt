@@ -1,0 +1,41 @@
+# v2 speed test with torch.compile: the real 125M model and micro-batch, 40 short steps.
+# Reports tokens/s and peak GPU memory, which set how long the main stage takes.
+model:
+  vocab_size: 32768
+  block_size: 1024
+  n_layer: 30
+  n_head: 9
+  n_kv_head: 3
+  d_model: 576
+  dropout: 0.0
+  bias: false
+  pos_emb: rope
+  rope_theta: 10000.0
+  norm: rmsnorm
+  mlp: swiglu
+  qk_norm: true
+
+train:
+  dataset: v2_main
+  out_dir: out/v2.0/speed_compile
+  batch_size: 8
+  grad_accum_steps: 8
+  max_steps: 40
+  lr: 0.003
+  min_lr: 0.00003
+  warmup_steps: 10
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 1000
+  eval_steps: 2
+  log_interval: 5
+  seed: 2000
+  device: cuda
+  dtype: auto
+  compile: true
+  optimizer: muon
+  muon_lr: 0.02
+  muon_momentum: 0.95
+  muon_weight_decay: 0.01
+  schedule: wsd
+  decay_steps: 0
