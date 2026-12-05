@@ -36,8 +36,8 @@ from babygpt.model.gpt import GPT
 from babygpt.tokenizer.load import start_ids, tokenizer_from_meta
 from babygpt.train import checkpoint
 from babygpt.train import distributed as ddp
-from babygpt.train.optim import make_optimizer
-from babygpt.train.schedule import get_lr
+from babygpt.train.optim import optimizer_for
+from babygpt.train.schedule import lr_at, set_lr
 from babygpt.utils import pick_dtype, set_seed
 
 EVAL_SEED = 1234  # same validation batches at every eval, so losses are comparable
@@ -80,14 +80,18 @@ def train(
     resume: bool = False,
     stop_at: int | None = None,
     init: Path | None = None,
+    hours: float | None = None,
 ) -> dict:
     """Run pretraining. ``resume`` continues from out_dir/latest.pt if it exists.
 
     ``init`` starts from another checkpoint's weights (fresh optimizer and schedule), for
     continued pretraining on new data. ``stop_at`` ends the run early at that step (after
     its checkpoint), which simulates a disconnect in tests and lets you split a long run
-    across sessions.
+    across sessions. ``hours`` stops cleanly once that much time has passed (a Kaggle
+    session ends after 12 hours): the step in progress finishes, latest.pt is saved, and
+    the next session continues with ``resume``. A finished run writes out_dir/done.json.
     """
+    deadline = time.time() + hours * 3600 if hours else None
     tc, mc = cfg.train, cfg.model
     set_seed(tc.seed)
     dist = ddp.setup(tc.device)
@@ -106,7 +110,7 @@ def train(
     tokenizer = tokenizer_from_meta(meta) if meta.get("tokenizer") in ("char", "bpe") else None
 
     model = GPT(mc).to(device)
-    optimizer = make_optimizer(model, tc.lr, tc.weight_decay, device)
+    optimizer = optimizer_for(model, tc, device)
     # float16 needs loss scaling so small gradients don't round to zero; bf16 doesn't.
     scaler = torch.amp.GradScaler(device.type, enabled=dtype == torch.float16)
     # Each process draws different batches: same seed plus its rank.
@@ -196,9 +200,8 @@ def train(
     t0 = time.time()
     train_loss = val_loss = math.nan
     for step in range(start_step, tc.max_steps):
-        lr = get_lr(step, tc.lr, tc.min_lr, tc.warmup_steps, tc.max_steps)
-        for group in optimizer.param_groups:
-            group["lr"] = lr
+        lr = lr_at(tc, step)
+        set_lr(optimizer, lr, tc.lr)
         if step % tc.eval_interval == 0 and not (resume and step == start_step and step > 0):
             train_loss, val_loss = evaluate(step, lr)
         if stop_at is not None and step >= stop_at:
@@ -230,10 +233,22 @@ def train(
             norm = f" | grad norm {grad_norm.item():.2f}" if tc.grad_clip > 0 else ""
             log(f"step {step:>6} | loss {loss.item():.4f} | lr {lr:.2e}{norm} | {tok_s:,.0f} tok/s")
 
-    final_lr = get_lr(tc.max_steps, tc.lr, tc.min_lr, tc.warmup_steps, tc.max_steps)
+        if deadline is not None and step + 1 < tc.max_steps and _past(deadline, dist, device):
+            nxt = step + 1
+            evaluate(nxt, lr_at(tc, nxt))  # saves latest.pt for the next session
+            log(f"time limit: stopped after step {step}, saved {latest}; continue with --resume")
+            if log_file:
+                log_file.close()
+            ddp.cleanup(dist)
+            return {"stopped_at": nxt, "checkpoint": latest, "best_val_loss": best_val}
+
+    final_lr = lr_at(tc, tc.max_steps)
     train_loss, val_loss = evaluate(tc.max_steps, final_lr)
     if log_file:
         log_file.close()
+        (out_dir / "done.json").write_text(
+            f'{{"step": {tc.max_steps}, "val_loss": {val_loss:.4f}, "best_val": {best_val:.4f}}}\n'
+        )
     ddp.cleanup(dist)
     return {
         "train_loss": train_loss,
@@ -243,6 +258,16 @@ def train(
         "best_checkpoint": best,
         "params": model.num_params(),
     }
+
+
+def _past(deadline: float, dist: ddp.Dist, device: torch.device) -> bool:
+    """Has the deadline passed? Every GPU must agree, or one would wait forever for another."""
+    late = time.time() > deadline
+    if not dist.enabled:
+        return late
+    flag = torch.tensor([float(late)], device=device)
+    torch.distributed.all_reduce(flag, op=torch.distributed.ReduceOp.MAX)
+    return bool(flag.item())
 
 
 def config_with_overrides(path: str, **overrides: Any) -> Config:
@@ -269,13 +294,18 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--init", help="start from this checkpoint's weights (continued pretraining)"
     )
+    parser.add_argument(
+        "--hours", type=float, help="save and stop after this many hours (resume later)"
+    )
     args = parser.parse_args(argv)
 
     cfg = config_with_overrides(
         args.config, max_steps=args.max_steps, device=args.device, out_dir=args.out_dir
     )
-    result = train(cfg, Path(args.data_dir), resume=args.resume, init=args.init)
-    if os.environ.get("RANK", "0") == "0":  # one summary line, not one per GPU
+    result = train(cfg, Path(args.data_dir), resume=args.resume, init=args.init, hours=args.hours)
+    if os.environ.get("RANK", "0") == "0" and "stopped_at" in result:
+        print(f"paused at step {result['stopped_at']} | run again with --resume to continue")
+    elif os.environ.get("RANK", "0") == "0":  # one summary line, not one per GPU
         print(f"done | best val loss {result['best_val_loss']:.4f} | best weights {out_best(cfg)}")
 
 
