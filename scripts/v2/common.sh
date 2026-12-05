@@ -1,6 +1,7 @@
 # Shared settings for the BabyGPT v2 scripts (sourced, not run).
 set -euo pipefail
 export PYTHONUNBUFFERED=1
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # less memory fragmentation on the T4s
 source "$(dirname "${BASH_SOURCE[0]}")/../gpus.sh"   # train = python, or torchrun on every GPU
 
 export BABYGPT_PARAMS="125 million"   # the size in v2's system prompt
