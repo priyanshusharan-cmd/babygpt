@@ -231,7 +231,13 @@ def train(
             steps_done = tc.log_interval if step > start_step else 1
             tok_s = cfg.tokens_per_step * steps_done / max(dt, 1e-9)
             norm = f" | grad norm {grad_norm.item():.2f}" if tc.grad_clip > 0 else ""
-            log(f"step {step:>6} | loss {loss.item():.4f} | lr {lr:.2e}{norm} | {tok_s:,.0f} tok/s")
+            mem = ""
+            if device.type == "cuda":
+                mem = f" | {torch.cuda.max_memory_allocated(device) / 2**30:.1f} GB"
+            log(
+                f"step {step:>6} | loss {loss.item():.4f} | lr {lr:.2e}{norm} | "
+                f"{tok_s:,.0f} tok/s{mem}"
+            )
 
         if deadline is not None and step + 1 < tc.max_steps and _past(deadline, dist, device):
             nxt = step + 1

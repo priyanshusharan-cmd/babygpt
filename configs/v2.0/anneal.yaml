@@ -1,0 +1,44 @@
+# BabyGPT v2.0 annealing: the decay half of WSD, on the best data (FineWeb-Edu score >= 4,
+# Cosmopedia textbooks, Wikipedia, FineMath-4+, Simple Wikipedia), at 2048 tokens of
+# context (RoPE needs no new weights for that). Starts from the main stage's weights,
+# warms back up for 100 steps, then decays to ~0 (1-sqrt shape). 1.2B tokens:
+# 2,300 steps x 524,288 tokens, ~20 hours on 2x T4 (two sessions).
+model:
+  vocab_size: 32768
+  block_size: 2048
+  n_layer: 30
+  n_head: 9
+  n_kv_head: 3
+  d_model: 576
+  dropout: 0.0
+  bias: false
+  pos_emb: rope
+  rope_theta: 10000.0
+  norm: rmsnorm
+  mlp: swiglu
+  qk_norm: true
+
+train:
+  dataset: v2_anneal
+  out_dir: out/v2.0/anneal
+  batch_size: 4
+  grad_accum_steps: 64
+  max_steps: 2300
+  lr: 0.003
+  min_lr: 0.00003
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 100
+  eval_steps: 20
+  log_interval: 25
+  seed: 2001
+  device: cuda
+  dtype: auto
+  compile: false
+  optimizer: muon
+  muon_lr: 0.02
+  muon_momentum: 0.95
+  muon_weight_decay: 0.01
+  schedule: wsd
+  decay_steps: 2200

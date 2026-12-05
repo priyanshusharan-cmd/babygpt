@@ -85,11 +85,32 @@ Run them in order. Notebooks only clone `main` and call scripts, like v1.
 | 06 | BabyGPT v2 06 Pretrain | GPU T4 x2 | 01, 02, 03, and 06 itself | ~9 runs × 11 h | `stable.pt` |
 | 07 | BabyGPT v2 07 Anneal | GPU T4 x2 | 04, 06, and 07 itself | ~2 runs | `base.pt` |
 | 08 | BabyGPT v2 08 Chat | GPU T4 x2 | 07 | ~7 h | `chat.pt` + evals |
-| 00 | BabyGPT v2 00 TPU Probe (optional) | TPU v5e-8 | — | 15 min | does PyTorch/XLA train v2 faster? |
 
 Data notebooks need no GPU quota and can run at the same time. Training notebooks stop
 themselves after 11 hours with a checkpoint saved; add the notebook's own previous output
 as an input and run it again to continue exactly where it stopped.
+
+Kaggle also offers a free TPU v5e-8 (much more raw compute), but it needs a PyTorch/XLA
+port of the training loop; that is a later, optional experiment, not part of v2.0.
+
+## Post-training: what the big labs do, and what fits a 125M model
+
+Published recipes (InstructGPT, Llama 3, Tulu 3, Gemma, SmolLM3) share one shape:
+SFT for format and tools → preference tuning (DPO-style) → RL with verifiable rewards for
+reasoning → distillation and checkpoint merging, with an evaluation gate after every stage.
+What carries over to BabyGPT, and when:
+
+| Lab practice | BabyGPT v2 | When |
+|---|---|---|
+| curated, high-quality SFT data beats more data | v1.4's mix, the best measured v1 recipe; 2048-token chats | v2.0 |
+| honesty / calibration: don't state facts the model doesn't know | "known QA": direct answers only for facts the base gets right, otherwise search or "I don't know" | v2.0 |
+| tools instead of guessing (search, calculator) | Wikipedia search and calculator, longer passages (250 words) | v2.0 |
+| evaluation gate per stage | held-out chat loss picks the checkpoint; the facts and chat tests are never trained on | v2.0 |
+| rejection sampling on the model's own outputs (Llama 3) | sample several answers to checkable questions (maths, passages), keep the right ones | v2.1 |
+| on-policy preference tuning (DPO/APO) | DPO on the model's own right vs wrong answers, plus an SFT term (built in v1.5) | v2.1 |
+| checkpoint averaging / model merging (Llama 3, SmolLM3) | average the last checkpoints, merge SFT and DPO, keep what the dev set prefers | v2.1 |
+| RL with verifiable rewards (GRPO) | skipped: published results show it hurts maths below ~0.5B | v3 |
+| distillation from a bigger teacher | sequence-level only (SmolTalk, Cosmopedia are written by larger open models); logit distillation needs the teacher's tokenizer | v3 |
 
 ## Evaluations (each saved as JSON)
 
@@ -106,7 +127,8 @@ before the long run starts.
    `--hours` time limit that saves and exits cleanly.
 3. `babygpt/tokenizer`, `babygpt/data/`: digit-split tokenizer, new datasets, `--part i/n`
    sharding of the streamed sources, `combine` to train on several data parts at once.
-4. `configs/v2.0/`, `scripts/v2/`, `notebooks/babygpt-v2-*.ipynb`.
+4. `configs/v2.0/`, `scripts/v2/` (data, speed and ablation, train, chat), and the notebooks
+   written by `scripts/v2/make_notebooks.py`.
 
 ## Roadmap
 
