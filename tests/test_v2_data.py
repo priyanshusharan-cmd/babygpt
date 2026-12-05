@@ -19,8 +19,10 @@ def test_digit_split_tokenizer_gives_one_token_per_digit():
     ids = tok.encode("12345")
     assert len(ids) == 5 and tok.decode(ids) == "12345"
     assert tok.decode(tok.encode(TEXT)) == TEXT
-    assert all(len(tok.token_bytes(i).strip(b" ")) <= 1 or not tok.token_bytes(i).isdigit()
-               for i in range(256, 256 + len(tok.merges)))  # fmt: skip  no multi-digit tokens
+    assert all(
+        len(tok.token_bytes(i).strip(b" ")) <= 1 or not tok.token_bytes(i).isdigit()
+        for i in range(256, 256 + len(tok.merges))
+    )  # fmt: skip  no multi-digit tokens
 
 
 def test_real_v2_tokenizer_splits_digits():
