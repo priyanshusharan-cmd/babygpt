@@ -149,6 +149,11 @@ def main(argv: list[str] | None = None) -> None:
         help="skip the first N documents of one dataset in a blend (repeatable)",
     )
     parser.add_argument(
+        "--part",
+        metavar="I/N",
+        help="read only part I of N disjoint slices of every streamed dataset, e.g. 2/3",
+    )
+    parser.add_argument(
         "--min-chars",
         action="append",
         default=[],
@@ -169,10 +174,16 @@ def main(argv: list[str] | None = None) -> None:
             return {k: int(float(v)) for k, v in (p.split("=") for p in pairs)}
 
         skips, min_chars = per_source(args.skip), per_source(args.min_chars)
+        part = {}
+        if args.part:
+            i, n = (int(v) for v in args.part.split("/"))
+            if not 1 <= i <= n:
+                parser.error(f"--part must be I/N with 1 <= I <= N, got {args.part}")
+            part = {"part": (i - 1, n)}
 
         def read(src) -> Iterator[str]:
             for _ in range(src.epochs):  # a fresh stream per pass, same documents each time
-                docs = stream_docs(src.name, min_chars.get(src.name, 0))
+                docs = stream_docs(src.name, min_chars.get(src.name, 0), **part)
                 yield from islice(docs, skips.get(src.name, 0), None)
 
         streams = [(read(src), src.weight) for src in parse_mix(args.dataset)]

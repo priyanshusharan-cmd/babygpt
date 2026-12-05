@@ -8,6 +8,7 @@ of each text sample; higher bytes per token means more text fits in the context 
 |---|---|---|---|---|---|---|---|
 | `tokenizers/bpe8k.json` | 190M chars of TinyStories | 8,192 | 7,932 | 26 s | 1.0 GB | **4.27** | 4.01 |
 | `tokenizers/bpe32k.json` | 284M chars of FineWeb-Edu (sample-10BT) | 32,768 | 32,508 | 105 s | 3.8 GB | **4.65** | 4.62 |
+| `tokenizers/bpe32k-v2.json` (one token per digit) | 284M chars of the v2 mix: FineWeb-Edu, DCLM, Wikipedia, FineMath, Cosmopedia | 32,768 | 32,508 | 118 s | 3.6 GB | **4.26** | 4.36 |
 | demo only | 1.1M chars of TinyShakespeare | 4,096 | 3,836 | 0.7 s | — | 3.25 | — |
 
 Measured on an Apple Silicon Mac with 16 GB RAM, Python 3.12.

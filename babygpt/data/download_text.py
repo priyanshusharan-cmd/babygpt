@@ -28,9 +28,21 @@ DATASETS = {
     "cosmopedia-v2": ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text"),
     # ... and only the most educational FineWeb-Edu pages (classifier score 4 or 5 of 5).
     "fineweb-edu-hq": ("HuggingFaceFW/fineweb-edu", "sample-10BT", "text"),
+    # v2 pretraining (new model, new tokenizer, so a fresh and larger FineWeb-Edu sample):
+    "fineweb-edu-100bt": ("HuggingFaceFW/fineweb-edu", "sample-100BT", "text"),
+    "fineweb-edu-100bt-hq": ("HuggingFaceFW/fineweb-edu", "sample-100BT", "text"),
+    # DCLM-baseline: Common Crawl filtered by a quality classifier, more varied than
+    # FineWeb-Edu's textbook style (conversation, stories, how-tos).
+    "dclm": ("mlfoundations/dclm-baseline-1.0-parquet", None, "text"),
+    # Maths pages from Common Crawl, scored for step-by-step reasoning (3+ / 4+ of 5).
+    "finemath-3plus": ("HuggingFaceTB/finemath", "finemath-3plus", "text"),
+    "finemath-4plus": ("HuggingFaceTB/finemath", "finemath-4plus", "text"),
 }
 # Extra per-dataset row filters.
-FILTERS = {"fineweb-edu-hq": lambda row: row.get("int_score", 0) >= 4}
+FILTERS = {
+    "fineweb-edu-hq": lambda row: row.get("int_score", 0) >= 4,
+    "fineweb-edu-100bt-hq": lambda row: row.get("int_score", 0) >= 4,
+}
 
 
 def write_jsonl(docs: Iterable[str], out: Path, max_bytes: int) -> tuple[int, int]:
@@ -57,14 +69,27 @@ def read_jsonl(path: Path) -> Iterator[str]:
                 yield json.loads(line)
 
 
-def stream_docs(name: str, min_chars: int = 0) -> Iterable[str]:
-    """Stream documents, skipping any shorter than ``min_chars`` (e.g. Wikipedia stubs)."""
+def stream_docs(
+    name: str, min_chars: int = 0, part: tuple[int, int] | None = None
+) -> Iterable[str]:
+    """Stream documents, skipping any shorter than ``min_chars`` (e.g. Wikipedia stubs).
+
+    ``part`` (i, n) reads only the i-th of n disjoint slices (0-based), so several Kaggle
+    notebooks can each prepare different data at the same time.
+    """
     from datasets import load_dataset  # imported here so tests don't need the data extra
 
     repo, config, column = DATASETS[name]
     ds = load_dataset(repo, config, split="train", streaming=True)
+    rows: Iterable[dict] = ds
+    if part is not None:
+        i, n = part
+        if ds.n_shards >= n:
+            rows = ds.shard(num_shards=n, index=i)  # whole files: nothing extra downloaded
+        else:
+            rows = (row for j, row in enumerate(ds) if j % n == i)
     keep = FILTERS.get(name)
-    for row in ds:
+    for row in rows:
         if keep is not None and not keep(row):
             continue
         text = row[column]

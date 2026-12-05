@@ -32,6 +32,10 @@ GPT4_SPLIT_PATTERN = (
     r"""'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,3}|"""
     r""" ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+"""
 )
+# v2: the same, except every digit is its own token ("859" -> 8, 5, 9), as in Llama 2,
+# Mistral and SmolLM. Carries and place value then line up with tokens.
+DIGIT_SPLIT_PATTERN = GPT4_SPLIT_PATTERN.replace(r"\p{N}{1,3}", r"\p{N}")
+assert DIGIT_SPLIT_PATTERN != GPT4_SPLIT_PATTERN
 
 Pair = tuple[int, int]
 
