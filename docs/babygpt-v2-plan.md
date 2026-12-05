@@ -57,7 +57,7 @@ the modded-nanogpt speedrun use. Schedule: **WSD** (warmup, stable, decay).
 
 | Stage | Data | Tokens | Context | Steps × tokens/step | 2× T4 time |
 |---|---|---|---|---|---|
-| 1. main (stable lr) | FineWeb-Edu 50%, DCLM 22%, Wikipedia 10%, Cosmopedia v2 10%, FineMath-3+ 8% | 7.2B | 1024 | 13,700 × 524K | ~100 h |
+| 1. main (stable lr) | FineWeb-Edu 50%, DCLM 22%, Wikipedia 10%, Cosmopedia v2 10%, FineMath-3+ 8% | 7.2B | 1024 | 13,700 × 524K | ~115 h (measured 17.6K tok/s) |
 | 2. anneal (lr → 0) | FineWeb-Edu score≥4 30%, Cosmopedia v2 25%, Wikipedia 20%, FineMath-4+ 15%, Simple Wikipedia 10% | 1.2B | 2048 | 2,300 × 524K | ~20 h |
 | 3. chat (SFT) | v1.4's proven mix: 300K chats, 60K step-by-step maths, Wikipedia search tool, calculator, simple questions, identity, "I don't know" for unknown facts | ~0.4B | 1024 | 12,000 | ~5 h |
 
@@ -82,7 +82,7 @@ Run them in order. Notebooks only clone `main` and call scripts, like v1.
 | 03 | BabyGPT v2 03 Data Part 3 | none | — | ~1.5 h | `v2_main_part3/` |
 | 04 | BabyGPT v2 04 Data Anneal | none | — | ~1 h | `v2_anneal/` 1.2B tokens |
 | 05 | BabyGPT v2 05 Speed and Ablation | GPU T4 x2 | 01 | ~3 h | tok/s, memory, v1 vs v2 vs v2+Muon |
-| 06 | BabyGPT v2 06 Pretrain | GPU T4 x2 | 01, 02, 03, and 06 itself | ~9 runs × 11 h | `stable.pt` |
+| 06 | BabyGPT v2 06 Pretrain | GPU T4 x2 | 01, 02, 03, and 06 itself | ~11 runs × 11 h | `stable.pt` |
 | 07 | BabyGPT v2 07 Anneal | GPU T4 x2 | 04, 06, and 07 itself | ~2 runs | `base.pt` |
 | 08 | BabyGPT v2 08 Chat | GPU T4 x2 | 07 | ~7 h | `chat.pt` + evals |
 

@@ -24,6 +24,7 @@ def test_v2_stage_configs(name):
     assert GPT(cfg.model).num_params() == 125_081_664
     assert cfg.tokens_per_step == 524_288  # same batch in tokens for both stages
     assert cfg.train.optimizer == "muon" and cfg.train.schedule == "wsd"
+    assert cfg.train.compile  # uncompiled, the 125M model runs out of T4 memory
 
 
 def test_main_stage_holds_the_peak_and_anneal_decays():
@@ -81,7 +82,7 @@ def make_inputs(root):
                   "n_head": 4, "n_kv_head": 2, "d_model": 32},
         "train": {**cfg.to_dict()["train"], "batch_size": 4, "grad_accum_steps": 1,
                   "max_steps": 30, "warmup_steps": 2, "eval_interval": 10, "eval_steps": 2,
-                  "log_interval": 5, "device": "cpu", "dtype": "float32"},
+                  "log_interval": 5, "device": "cpu", "dtype": "float32", "compile": False},
     }  # fmt: skip
     (root / "tiny.json").write_text(json.dumps(tiny))  # JSON is valid YAML
     return root / "inputs"

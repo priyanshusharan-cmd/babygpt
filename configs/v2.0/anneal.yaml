@@ -35,7 +35,7 @@ train:
   seed: 2001
   device: cuda
   dtype: auto
-  compile: false
+  compile: true   # without it the 125M model runs out of T4 memory (speed test)
   optimizer: muon
   muon_lr: 0.02
   muon_momentum: 0.95

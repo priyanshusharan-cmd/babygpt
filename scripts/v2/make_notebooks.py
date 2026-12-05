@@ -84,7 +84,7 @@ NOTEBOOKS = [
         "Muon + AdamW, learning rate held at its peak (WSD). Its final `latest.pt` is "
         "`stable.pt`, the checkpoint every v2.x release continues from.",
         settings="**Accelerator: GPU T4 x2**, **Internet on**, **Add Input → BabyGPT v2 01, "
-        "02 and 03 Data Part** notebooks. About 9 sessions." + SESSION_NOTE,
+        "02 and 03 Data Part** notebooks. About 11 sessions." + SESSION_NOTE,
         script="train.sh main",
     ),
     dict(
