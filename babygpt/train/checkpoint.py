@@ -31,7 +31,7 @@ def rng_state() -> dict[str, Any]:
 def set_rng_state(state: dict[str, Any]) -> None:
     random.setstate(state["python"])
     np.random.set_state(state["numpy"])
-    # A checkpoint loaded with map_location="cuda" moves these to the GPU; RNG states must be CPU tensors.
+    # map_location="cuda" moves these to the GPU, but RNG states must be CPU tensors.
     torch.set_rng_state(state["torch"].cpu())
     if "cuda" in state and torch.cuda.is_available():
         torch.cuda.set_rng_state_all([s.cpu() for s in state["cuda"]])
