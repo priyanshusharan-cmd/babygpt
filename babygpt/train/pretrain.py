@@ -130,7 +130,7 @@ def train(
         scaler.load_state_dict(state["scaler"])
         gens = state.get("batch_gen_all") or [state["batch_gen"]]
         if len(gens) == dist.world:
-            batch_gen.set_state(gens[dist.rank])
+            batch_gen.set_state(gens[dist.rank].cpu())  # map_location may have put it on the GPU
         checkpoint.set_rng_state(state["rng"])
         start_step, best_val = state["step"], state["best_val"]
         log(f"resumed from {latest} at step {start_step} (best val {best_val:.4f})")
