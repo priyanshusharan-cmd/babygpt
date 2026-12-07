@@ -2,12 +2,13 @@
 # BabyGPT v2 pretraining, in Kaggle-sized sessions.
 #   bash scripts/v2/train.sh main      # main stage: 13,700 steps, ~100 hours (~9 sessions)
 #   bash scripts/v2/train.sh anneal    # anneal: 2,300 steps at 2048 tokens (~2 sessions)
-# Each session runs for HOURS (default 11; Kaggle stops a session at 12), saves latest.pt
+# Each session runs for HOURS (default: SESSION_HOURS in session.env), saves latest.pt
 # and exits. Add this notebook's own previous output as an input and run it again: it
 # continues exactly where it stopped. A finished stage writes done.json.
 source "$(dirname "$0")/common.sh"
 STAGE="${1:?usage: train.sh main | anneal}"
-HOURS="${HOURS:-11}"  # TRAIN_CONFIG=... swaps the config (tests use a tiny one)
+source "$(dirname "$0")/session.env"
+HOURS="${HOURS:-$SESSION_HOURS}"  # TRAIN_CONFIG=... swaps the config (tests use a tiny one)
 INIT=()
 case "$STAGE" in
   main) CFG="${TRAIN_CONFIG:-configs/v2.0/pretrain.yaml}"; DS=v2_main; NAME=pretrain
