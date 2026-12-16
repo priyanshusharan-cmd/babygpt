@@ -182,6 +182,9 @@ def train(
             # latest.pt gets worse but best.pt doesn't.
             best_val = va
             checkpoint.save(best, weights)
+        if snapshot_due(tc, step):
+            # Weights only, for averaging the last checkpoints (babygpt.train.average).
+            checkpoint.save(out_dir / f"snap_{step:06d}.pt", weights)
         checkpoint.save(
             latest,
             {
@@ -264,6 +267,12 @@ def train(
         "best_checkpoint": best,
         "params": model.num_params(),
     }
+
+
+def snapshot_due(tc: Any, step: int) -> bool:
+    """Should this evaluation also save a weight snapshot for checkpoint averaging?"""
+    every = tc.snapshot_every
+    return bool(every) and step > 0 and step >= tc.snapshot_from and step % every == 0
 
 
 def _past(deadline: float, dist: ddp.Dist, device: torch.device) -> bool:
