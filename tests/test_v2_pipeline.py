@@ -82,7 +82,8 @@ def make_inputs(root):
                   "n_head": 4, "n_kv_head": 2, "d_model": 32},
         "train": {**cfg.to_dict()["train"], "batch_size": 4, "grad_accum_steps": 1,
                   "max_steps": 30, "warmup_steps": 2, "eval_interval": 10, "eval_steps": 2,
-                  "log_interval": 5, "device": "cpu", "dtype": "float32", "compile": False},
+                  "log_interval": 5, "device": "cpu", "dtype": "float32", "compile": False,
+                  "snapshot_every": 10, "snapshot_from": 20},
     }  # fmt: skip
     (root / "tiny.json").write_text(json.dumps(tiny))  # JSON is valid YAML
     return root / "inputs"
@@ -115,6 +116,12 @@ def test_train_script_continues_across_sessions(tmp_path):
     assert json.loads((out2 / "done.json").read_text())["step"] == 30
     steps = [int(r.split(",")[0]) for r in (out2 / "log.csv").read_text().split()[1:]]
     assert steps[0] == 0 and steps[-1] == 30  # one log across both sessions
+    # The last snapshots (steps 20 and 30) are averaged into final.pt.
+    assert "averaging the last checkpoints" in second.stdout
+    report = json.loads((out2 / "average.json").read_text())
+    assert report["averaged"] == ["snap_000020.pt", "snap_000030.pt"]
+    assert (out2 / "final.pt").exists()
+    assert "benchmarks need a BPE-tokenized model: skipped" in second.stdout
 
     third = run_train(tmp_path, inputs, tmp_path / "work2", hours=1.0)
     assert "already finished" in third.stdout

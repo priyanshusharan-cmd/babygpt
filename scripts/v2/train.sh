@@ -42,7 +42,25 @@ train -m babygpt.train.pretrain --config "$CFG" --data-dir "$DATA" --out-dir "$O
   --resume --hours "$HOURS" --device "$DEVICE" ${INIT[@]+"${INIT[@]}"}
 if [ -f "$OUT/done.json" ]; then
   echo "== $(date) | $STAGE FINISHED: $(cat "$OUT/done.json")"
+  if compgen -G "$OUT/snap_*.pt" > /dev/null; then
+    echo "== $(date) | averaging the last checkpoints into final.pt"
+    python -m babygpt.train.average --run "$OUT" --data-dir "$DATA" --device "$DEVICE" \
+      || echo "!! averaging failed: best.pt is still the stage's model"
+  fi
 else
   echo "== $(date) | session over: add this notebook's output as an input and run it again"
+fi
+
+# A few minutes of benchmarks on this session's best weights, one row per session in
+# bench.csv, so every run shows whether the model really improved. Never fails the run,
+# and stops after 15 minutes at most (BENCH=0 skips it).
+if [ "${BENCH:-1}" = 1 ] && [ -f "$OUT/best.pt" ]; then
+  echo "== $(date) | benchmarks (HellaSwag, ARC, SciQ, arithmetic; 500 questions each)"
+  CKPT="$OUT/best.pt"; [ -f "$OUT/final.pt" ] && CKPT="$OUT/final.pt"  # the stage's model
+  LIMIT=(); command -v timeout > /dev/null && LIMIT=(timeout 900)
+  ${LIMIT[@]+"${LIMIT[@]}"} python -m babygpt.eval.bench --ckpt "$CKPT" --limit 500 \
+    --data-dir "$DATA/bench" --device "$DEVICE" --history "$OUT/bench.csv" \
+    || echo "!! benchmarks failed or timed out (training is saved)"
+  [ -f "$OUT/bench.csv" ] && column -s, -t < "$OUT/bench.csv" 2>/dev/null || true
 fi
 ls -la "$OUT"; tail -3 "$OUT/log.csv"

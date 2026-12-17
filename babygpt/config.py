@@ -116,6 +116,10 @@ class TrainConfig:
     muon_weight_decay: float = 0.0
     schedule: str = "cosine"  # or "wsd": warmup, stable, then decay over decay_steps
     decay_steps: int = 0
+    # Weight snapshots for checkpoint averaging: from step snapshot_from on, every
+    # snapshot_every steps also save snap_<step>.pt (weights only). 0 = off.
+    snapshot_every: int = 0
+    snapshot_from: int = 0
 
     def __post_init__(self) -> None:
         for name in (
@@ -151,6 +155,10 @@ class TrainConfig:
             raise ConfigError(f"decay_steps must be an integer, got {self.decay_steps!r}")
         if not 0 <= self.decay_steps <= self.max_steps:
             raise ConfigError(f"need 0 <= decay_steps <= max_steps, got {self.decay_steps}")
+        for name in ("snapshot_every", "snapshot_from"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ConfigError(f"{name} must be an integer >= 0, got {value!r}")
         if self.muon_lr <= 0 or not 0 <= self.muon_momentum < 1 or self.muon_weight_decay < 0:
             raise ConfigError("need muon_lr > 0, 0 <= muon_momentum < 1, muon_weight_decay >= 0")
 
