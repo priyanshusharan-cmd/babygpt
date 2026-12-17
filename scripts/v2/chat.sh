@@ -2,6 +2,8 @@
 # BabyGPT v2 chat: fine-tune the annealed base with v1.4's proven chat recipe, then
 # evaluate. Needs BabyGPT v2 07 Anneal (finished) as an input. ~7 hours on 2x T4.
 source "$(dirname "$0")/common.sh"
+source "$(dirname "$0")/session.env"
+START="$(date +%s)"
 BASE="$(find_newest babygpt-v2/anneal/final.pt)"  # averaged checkpoints, if they won
 [ -n "$BASE" ] || BASE="$(find_newest babygpt-v2/anneal/best.pt)"
 [ -n "$BASE" ] && [ -f "$(dirname "$BASE")/done.json" ] \
@@ -37,9 +39,13 @@ echo "== $(date) | 2/4 fine-tuning data (v1.4's mix, chats up to 2048 tokens)"
   --chat 300000 --maths 60000 --identity 6000 --squad 50000 --simple 150000 \
   --known-qa data/known_qa_v2.jsonl --index "$I"
 
-echo "== $(date) | 3/4 fine-tuning (12,000 steps)"
+# Fine-tune until the session's end minus 1.5 hours for the evaluations below: a session
+# that Kaggle stops (12-hour limit, or no quota left) saves nothing.
+SFT_HOURS="$(python -c "import time; print(round(max(0.5, ${HOURS:-$SESSION_HOURS} \
+  - (time.time() - $START) / 3600 - 1.5), 2))")"
+echo "== $(date) | 3/4 fine-tuning (12,000 steps, at most $SFT_HOURS hours)"
 train -m babygpt.train.sft --config configs/v2.0/sft.yaml --init "$BASE" \
-  --out-dir "$OUT/sft" --device "$DEVICE"
+  --out-dir "$OUT/sft" --device "$DEVICE" --hours "$SFT_HOURS"
 cp "$BASE" "$OUT/base.pt"
 
 echo "== $(date) | 4/4 evaluations"
