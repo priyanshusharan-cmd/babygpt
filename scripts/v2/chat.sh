@@ -2,8 +2,8 @@
 # BabyGPT v2 chat: fine-tune the annealed base with v1.4's proven chat recipe, then
 # evaluate. Needs BabyGPT v2 07 Anneal (finished) as an input. ~7 hours on 2x T4.
 source "$(dirname "$0")/common.sh"
-BASE="$(find_file babygpt-v2/anneal/final.pt)"  # averaged checkpoints, if they won
-[ -n "$BASE" ] || BASE="$(find_file babygpt-v2/anneal/best.pt)"
+BASE="$(find_newest babygpt-v2/anneal/final.pt)"  # averaged checkpoints, if they won
+[ -n "$BASE" ] || BASE="$(find_newest babygpt-v2/anneal/best.pt)"
 [ -n "$BASE" ] && [ -f "$(dirname "$BASE")/done.json" ] \
   || fail "add the finished BabyGPT v2 07 Anneal output as an input"
 OUT="$WORK/babygpt-v2/chat"; E="$OUT/evals"; I=indexes/simple_wiki

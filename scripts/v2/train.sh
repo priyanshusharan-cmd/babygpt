@@ -15,7 +15,7 @@ case "$STAGE" in
         PARTS="$(find_datasets v2_main_part)" ;;
   anneal) CFG="${TRAIN_CONFIG:-configs/v2.0/anneal.yaml}"; DS=v2_anneal; NAME=anneal
           PARTS="$(find_datasets v2_anneal)"
-          STABLE="$(find_file babygpt-v2/pretrain/latest.pt)"
+          STABLE="$(find_newest babygpt-v2/pretrain/latest.pt)"
           [ -n "$STABLE" ] && [ -f "$(dirname "$STABLE")/done.json" ] \
             || fail "add the finished BabyGPT v2 06 Pretrain output as an input"
           INIT=(--init "$STABLE") ;;
