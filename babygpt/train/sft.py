@@ -31,7 +31,7 @@ from babygpt.tokenizer.bpe import BPETokenizer
 from babygpt.train import checkpoint
 from babygpt.train import distributed as ddp
 from babygpt.train.optim import optimizer_for
-from babygpt.train.pretrain import make_autocast
+from babygpt.train.pretrain import _past, make_autocast
 from babygpt.train.schedule import lr_at, set_lr
 from babygpt.utils import pick_dtype, set_seed
 
@@ -62,7 +62,12 @@ def finetune(
     init: Path,
     data_dir: Path = Path("data"),
     log: Callable[[str], Any] = print,
+    hours: float | None = None,
 ) -> dict:
+    """Fine-tune ``init`` on chats. ``hours`` stops training early once that much time has
+    passed (the last step finishes, then a final evaluation saves best.pt as usual), so a
+    Kaggle session always ends with a saved model instead of being cut off."""
+    deadline = time.time() + hours * 3600 if hours else None
     tc = train_cfg.train
     set_seed(tc.seed)
     dist = ddp.setup(tc.device)
@@ -140,6 +145,7 @@ def finetune(
         return va
 
     t0 = time.time()
+    end = tc.max_steps
     for step in range(tc.max_steps):
         lr = lr_at(tc, step)
         set_lr(optimizer, lr, tc.lr)
@@ -158,12 +164,17 @@ def finetune(
         optimizer.zero_grad(set_to_none=True)
         if step % tc.log_interval == 0:
             log(f"step {step:>5} | loss {loss.item():.4f} | lr {lr:.2e} | {time.time() - t0:.0f}s")
+        if deadline is not None and step + 1 < tc.max_steps and _past(deadline, dist, device):
+            end = step + 1
+            log(f"time limit: stopped after {end} of {tc.max_steps} steps")
+            break
 
-    final = evaluate(tc.max_steps, tc.min_lr)
+    final = evaluate(end, lr_at(tc, end))
     if log_file:
         log_file.close()
     ddp.cleanup(dist)
-    return {"val_loss": final, "best_val_loss": best_val, "best_checkpoint": out_dir / "best.pt"}
+    result = {"val_loss": final, "best_val_loss": best_val, "best_checkpoint": out_dir / "best.pt"}
+    return result if end == tc.max_steps else {**result, "stopped_at": end}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -174,6 +185,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out-dir", dest="out_dir")
     parser.add_argument("--max-steps", dest="max_steps", type=int)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--hours", type=float, help="stop training after this many hours")
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     overrides = {
@@ -194,7 +206,7 @@ def main(argv: list[str] | None = None) -> None:
                 "train": {**dataclasses.asdict(cfg.train), **overrides},
             }
         )
-    result = finetune(cfg, Path(args.init), Path(args.data_dir))
+    result = finetune(cfg, Path(args.init), Path(args.data_dir), hours=args.hours)
     if os.environ.get("RANK", "0") == "0":  # one summary line, not one per GPU
         print(f"done | best chat val {result['best_val_loss']:.4f} | {result['best_checkpoint']}")
 
