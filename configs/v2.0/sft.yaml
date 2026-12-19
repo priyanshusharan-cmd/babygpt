@@ -1,12 +1,15 @@
 # BabyGPT v2.0 chat fine-tuning on the annealed base, with v1.4's proven mix (the best v1
 # chat recipe): real chats, step-by-step maths, the Wikipedia search tool, calculator,
 # simple questions, identity, and "I don't know" for facts the base doesn't know.
-# Conversations up to 2048 tokens; batches are padded only to their longest chat.
+# Conversations up to 2048 tokens. One chat per GPU per micro-batch (no padding at all,
+# at most 2,048 tokens): 16 long chats at once would not fit in a T4's memory (this model
+# runs out of memory uncompiled at 8,192 tokens), and SFT is not compiled because every
+# batch has a different length. 32 chats per step, as before, via accumulation.
 train:
   dataset: sft_v2
   out_dir: out/v2.0/sft
-  batch_size: 32
-  grad_accum_steps: 1
+  batch_size: 1
+  grad_accum_steps: 32
   max_steps: 12000
   lr: 0.0003
   min_lr: 0.00003
@@ -14,7 +17,7 @@ train:
   weight_decay: 0.1
   grad_clip: 1.0
   eval_interval: 500
-  eval_steps: 20
+  eval_steps: 300   # chats per evaluation (one per batch)
   log_interval: 50
   seed: 2002
   device: cuda

@@ -185,3 +185,13 @@ def test_find_newest_picks_the_run_that_got_furthest(tmp_path):
     out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, env=env, capture_output=True,
                          text=True, check=True).stdout.splitlines()[-1]  # fmt: skip
     assert out == str(tmp_path / "v18" / "babygpt-v2" / "pretrain" / "latest.pt")
+
+
+def test_sft_micro_batch_fits_a_t4():
+    """At most one 2,048-token chat per GPU per micro-batch, 32 chats per step."""
+    from babygpt.train.distributed import split_batch
+
+    tc = load_config(V2 / "sft.yaml").train
+    batch, accum = split_batch(tc.batch_size, tc.grad_accum_steps, 2)
+    assert batch * 2048 <= 2048 and batch * accum * 2 == 32
+    assert tc.batch_size * tc.eval_steps >= 300  # enough chats for a steady val loss

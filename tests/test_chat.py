@@ -184,3 +184,31 @@ def test_long_chats_are_dropped_not_cut(tok, tmp_path):
         [CHAT, long_reply], tok, tmp_path / "cut", max_len=20, val_percent=0, drop_truncated=False
     )
     assert kept["conversations"]["train"] == 2  # old behaviour still available
+
+
+def test_sft_time_limit_stops_and_still_saves(tok, tmp_path):
+    data_dir = tmp_path / "data"
+    sft_dir = data_dir / "sft"
+    prepare([CHAT] * 20, tok, sft_dir, max_len=33, val_percent=0)
+    for kind in ("tokens.bin", "mask.bin", "offsets.npy"):
+        (sft_dir / f"val_{kind}").write_bytes((sft_dir / f"train_{kind}").read_bytes())
+    cfg = config_from_dict(
+        {
+            "train": {
+                "dataset": "sft",
+                "out_dir": str(tmp_path / "out"),
+                "batch_size": 2,
+                "max_steps": 500,
+                "warmup_steps": 5,
+                "eval_interval": 1000,
+                "eval_steps": 1,
+                "device": "cpu",
+                "dtype": "float32",
+            }
+        }
+    )
+    result = finetune(cfg, make_base(tmp_path, tok), data_dir, log=lambda _: None, hours=1e-9)
+    assert result["stopped_at"] == 1  # the first step finishes, then it stops
+    assert checkpoint.load(result["best_checkpoint"])["step"] in (0, 1)
+    rows = (tmp_path / "out" / "log.csv").read_text().split()
+    assert rows[-1].startswith("1,")  # a final evaluation after the early stop
