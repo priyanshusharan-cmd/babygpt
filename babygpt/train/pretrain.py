@@ -288,8 +288,12 @@ def _past(deadline: float, dist: ddp.Dist, device: torch.device) -> bool:
 def config_with_overrides(path: str, **overrides: Any) -> Config:
     cfg = load_config(path)
     overrides = {k: v for k, v in overrides.items() if v is not None}
-    if "max_steps" in overrides and cfg.train.warmup_steps >= overrides["max_steps"]:
-        overrides["warmup_steps"] = overrides["max_steps"] // 10  # keep short dry runs valid
+    if "max_steps" in overrides:  # keep short dry runs (the 3-step preflight) valid
+        steps = overrides["max_steps"]
+        if cfg.train.warmup_steps >= steps:
+            overrides["warmup_steps"] = steps // 10
+        if cfg.train.decay_steps > steps:  # the anneal decays over 2,200 steps
+            overrides["decay_steps"] = steps - overrides.get("warmup_steps", cfg.train.warmup_steps)
     return config_from_dict(
         {
             "model": dataclasses.asdict(cfg.model),

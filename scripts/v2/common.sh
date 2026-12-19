@@ -31,13 +31,29 @@ find_file() {  # the first file under the inputs whose path ends with RELPATH
   find -L "$INPUTS" -maxdepth 9 -path "*/$1" 2>/dev/null | head -1
 }
 
+run_step() {  # run_step DIR: the last step in DIR/log.csv (0 if there is none)
+  local step
+  step="$(tail -n 1 "$1/log.csv" 2>/dev/null | cut -d, -f1)" || step=0
+  [[ "$step" =~ ^[0-9]+$ ]] || step=0
+  echo "$step"
+}
+
+find_newest() {  # like find_file, but of several matches the one whose run got furthest
+  local best="" best_step=-1 f step
+  while IFS= read -r f; do
+    step="$(run_step "$(dirname "$f")")"
+    if [ "$step" -gt "$best_step" ]; then best="$f"; best_step="$step"; fi
+  done < <(find -L "$INPUTS" -maxdepth 9 -path "*/$1" 2>/dev/null)
+  echo "$best"
+}
+
 restore_run() {  # restore_run DIR NAME: copy the previous session's babygpt-v2/NAME into DIR
   local dir="$1" name="$2" prev
   mkdir -p "$dir"
   [ -f "$dir/latest.pt" ] && return 0
-  prev="$(find_file "babygpt-v2/$name/latest.pt")"
+  prev="$(find_newest "babygpt-v2/$name/latest.pt")"
   if [ -n "$prev" ]; then
-    echo "continuing from the previous session: $(dirname "$prev")"
+    echo "continuing from the previous session: $(dirname "$prev") (step $(run_step "$(dirname "$prev")"))"
     cp "$(dirname "$prev")"/* "$dir"/
   else
     echo "no previous session found in $INPUTS: starting this stage from the beginning"
