@@ -1,10 +1,22 @@
-# BabyGPT
+<div align="center">
+
+<img src="docs/assets/hero.svg" alt="BabyGPT, a language model trained from scratch, works out 859 + 914 step by step" width="100%"/>
+
+<br/>
 
 **A GPT-style language model I trained from scratch: my own BPE tokenizer, pretraining, chat fine-tuning, a KV-cache inference engine, and a chat web app on top.** No outside AI API anywhere in the stack.
 
-![CI](https://github.com/priyanshusharan-cmd/babygpt/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/priyanshusharan-cmd/babygpt/actions/workflows/ci.yml/badge.svg)](https://github.com/priyanshusharan-cmd/babygpt/actions/workflows/ci.yml)
 
-**Latest release: [v1.3.0](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.3.0)**: 42M parameters, a local Wikipedia search tool (52% on the facts test with search, up from 4%), 90% clean stops, a calculator, and identity through a system prompt. See the [CHANGELOG](CHANGELOG.md).
+[**Chat with it**](#chat-with-babygpt) · [**Results**](#results) · [**Train it**](#train-it-yourself) · [**User manual**](docs/USER_MANUAL.md) · [**Model card**](MODEL_CARD.md) · [**Changelog**](CHANGELOG.md)
+
+</div>
+
+**Latest release: [v1.4.0](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.4.0)**: 42M parameters, a local Wikipedia search tool (58% on the facts test with search), 94% clean stops, a calculator, and identity through a system prompt.
+
+**In training: v2**, a 125M-parameter model on free Kaggle GPUs. [The plan](docs/babygpt-v2-plan.md) and [where it stands](HANDOFF.md).
+
+<img src="docs/assets/pipeline.svg" alt="How it is built: text, tokenizer, pretraining, fine-tuning, engine, chat app" width="100%"/>
 
 ## Results
 
@@ -21,6 +33,8 @@
 | **babygpt-v1.3.0-chat** | 42.3M | + Wikipedia search tool, SQuAD, knowledge-aware Q&A | facts **52%** with search, **90%** clean stops, calculator **94%**, **0%** leaks |
 | **babygpt-v1.4.0-chat** | 42.3M | + 150K simple Wikipedia questions, smarter search | facts **58%** with search, **94%** clean stops, calculator **96%** |
 | inference engine | — | — | KV cache: **3.4–8.3× faster**, ~100 tokens/s on a laptop CPU |
+
+<img src="docs/assets/results.svg" alt="Clean stop rate: 65% for the first chat model, 71% for v1.0.0, 90% for v1.3.0, 94% for v1.4.0" width="100%"/>
 
 All training ran on free T4 GPUs (Google Colab, then Kaggle for v1.0.0). See [MODEL_CARD.md](MODEL_CARD.md) for limitations.
 
@@ -53,12 +67,16 @@ uv pip install --python .venv/bin/python -e ".[data,app]"   # dataset tools + ch
 
 ## Chat with BabyGPT
 
-Download `babygpt-v1.3.0-chat.pt` from the [v1.3.0 release](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.3.0), build the Wikipedia search index once (`python -m babygpt.rag.index`, needs the `rag` extra), then:
+Download `babygpt-v1.4.0-chat.pt` from the [v1.4.0 release](https://github.com/priyanshusharan-cmd/babygpt/releases/tag/v1.4.0) (170 MB), build the Wikipedia search index once, then start the app:
 
 ```bash
-.venv/bin/python -m server --ckpt babygpt-v1.3.0-chat.pt   # web app on http://127.0.0.1:8000
-.venv/bin/python -m babygpt.chat --ckpt babygpt-v1.3.0-chat.pt         # or chat in the terminal
+uv pip install --python .venv/bin/python -e ".[data,app,rag]"
+.venv/bin/python -m babygpt.rag.index                                          # once: Wikipedia search index
+.venv/bin/python -m server --ckpt babygpt-v1.4.0-chat.pt --rag tool            # web app on http://127.0.0.1:8000
+.venv/bin/python -m babygpt.chat --ckpt babygpt-v1.4.0-chat.pt                 # or chat in the terminal
 ```
+
+Every option is explained in the [user manual](docs/USER_MANUAL.md).
 
 The web app streams replies token by token, keeps chat history, and lets you hover any word
 to see BabyGPT's other top choices and their probabilities.
@@ -119,6 +137,15 @@ server/         FastAPI chat server + static web UI
 configs/        one YAML file per training run
 scripts/        overnight pipeline, loss plots, benchmark, smoke test
 reports/        results write-ups and loss curves
-tests/          159 tests; tiny models so they run on CPU in seconds
-docs/           roadmap and build plan
+tests/          200+ tests; tiny models so they run on CPU in seconds
+docs/           user manual, roadmap, build plan, artwork
 ```
+
+## More
+
+| | |
+|---|---|
+| [**User manual**](docs/USER_MANUAL.md) | Install, chat, tune, train, evaluate and host BabyGPT |
+| [**Model card**](MODEL_CARD.md) | Training data, evaluation and limitations |
+| [**Privacy**](docs/PRIVACY_POLICY.md) · [**Terms**](docs/TERMS_AND_CONDITIONS.md) | What the app stores, and the rules for using it |
+| [**License**](LICENSE) | MIT |
