@@ -1,8 +1,7 @@
-# BabyGPT v2: handoff (updated 17 Dec 2026, evening)
+# BabyGPT v2: handoff (updated 26 Dec 2026, night)
 
 Read this first when you pick the project up again. It covers where training stands, what
-to do next (in order), what is waiting in open pull requests, and the Kaggle traps that
-have cost time before.
+to do next, and the Kaggle traps that have cost time before.
 
 ## 1. Where things stand
 
@@ -17,11 +16,11 @@ is 1,024 tokens in pretraining and 2,048 after the anneal.
 | 01–03 Data Part 1–3 | tokenize 7.2B tokens for pretraining (CPU) | done |
 | 04 Data Anneal | 1.2B tokens of the best data (CPU) | done |
 | 05 Speed / ablation | speed test; Muon vs AdamW | done (Muon best) |
-| **06 Pretrain** | 13,700 steps × 524,288 tokens, 1,024 context | **in progress, ~72%** |
-| 07 Anneal | 2,300 steps at 2,048 context, learning rate decays to ~0 | not started |
-| 08 Chat | chat fine-tuning, then every evaluation | not started |
+| 06 Pretrain | 13,700 steps × 524,288 tokens, 1,024 context | **done** (version 25) |
+| 07 Anneal | 2,300 steps at 2,048 context, learning rate decays to ~0 | **done** (latest version) |
+| **08 Chat** | chat fine-tuning, then every evaluation | **running** (started 26 Dec, ~10 PM IST) |
 
-**06 Pretrain runs so far.** Each run continues from the previous run's output.
+**06 Pretrain**, 9 sessions, each continuing from the previous one's output:
 
 | Run | Kaggle version | Steps | Best val loss |
 |---|---|---|---|
@@ -30,113 +29,98 @@ is 1,024 tokens in pretraining and 2,048 after the anneal.
 | 3 | 13 (4.9 h cap) | → 4,714 | 3.0953 |
 | 4 | 14 | → 6,656 | 3.0544 |
 | 5 | 16 | → 8,593 | 3.0368 |
-| 6 | **18** (7.2 h cap) | 8,593 → ~9,860 expected | **not checked yet** |
+| 6 | 18 (7.2 h cap) | → 9,734 | 3.0244 |
+| 7 | 21 | → 11,441 | 3.0077 |
+| 8 | 22 | → 13,248 | 2.9956 |
+| 9 | 25 | → **13,700** (`main FINISHED`, `done.json`) | **2.9943** |
 
-Versions 9–11, 15 and 17 were cancelled (quota cap change or stuck in the queue).
-Speed is ~1,940 steps per 11-hour session (~25.6K tokens/s).
+**07 Anneal**, 2 sessions:
 
-**GPU quota:** this week's 30 hours are used up (run 6 took the last ~7.7 h). The weekly
-reset was on 12 Dec, so the next is probably around **19 Dec**: check Kaggle → Settings → Quotas.
+| Session | Steps | Best val loss (anneal data) |
+|---|---|---|
+| 1 (version 3, 3.9 h cap) | 0 → 573 | 2.4859 |
+| 2 (11 h) | → **2,300** (`anneal FINISHED`, `done.json`) | **2.3959** |
 
-## 2. Next steps, in order
+Averaging the last 5 snapshots gave 2.3966, slightly worse than `best.pt`, so
+`final.pt` = `best.pt` (the averaging step works as designed). Speed ~23K tokens/s,
+9.3 GB per GPU, gradient norm ~0.05.
 
-1. **Check run 6** (06 Pretrain, version 18): open the notebook's Logs. You should see
-   `resumed from … at step 8593`, then `step … | val …` lines, then
-   `time limit: stopped after step …, saved …`. Note the last step and the best val loss.
-   (A `step 0 | val 10.49` line is only the 3-step preflight test, not a restart.)
-2. **Make sure PRs #31 and #32 are merged** (section 4) before run 7. Kaggle clones `main`
-   at the start of every session, so code only reaches Kaggle through `main`. PR #29
-   (averaging + benchmarks) is already merged, so run 7 ends with a `== benchmarks` block.
-3. **After the weekly reset**, open a PR setting `SESSION_HOURS=11` in
-   `scripts/v2/session.env` (it is 7.2 now), and merge it once CI is green.
-4. **Point 06 Pretrain at run 6's output.** The notebook's own output, added as an input,
-   is *pinned* to a version. In the editor: Input panel → "BabyGPT v2 06 Pretrain" →
-   ⋯ (More actions) → **Check for updates** → **Update**. It must go from version 16 to
-   **version 18**. Check again: no Update button should be left.
-5. **Save Version → Save & Run All (Commit)** starts run 7. If it stays queued for more
-   than a few minutes, go to the notebook page → View Active Events → ⋯ → Stop Session,
-   then Save Version again. That has always started it straight away.
-6. Run 7 (11 h) reaches ~step 11,800 and run 8 reaches 13,700: the log says
-   `main FINISHED` and the output has `done.json`. Before each run, repeat step 4 with the
-   newest version.
-7. **07 Anneal:** Add Input → 04 Data Anneal, plus the finished 06 Pretrain version (the one
-   with `done.json`). About 2 sessions. It ends with
-   `averaging the last checkpoints into final.pt`.
-8. **08 Chat:** Add Input → the finished 07 Anneal. About 7 hours; fine-tuning stops in time
-   to leave 1.5 h for the evaluations at the end.
+**Benchmarks** (`bench.csv`, 500 questions each; random = 25% on the multiple-choice tasks):
 
-**Quota rule:** 30 h a week is two 11-hour runs plus ~8 h. When less than a full session
-of quota is left, set `SESSION_HOURS` to the quota left minus ~40 minutes. A session that
-Kaggle stops (12-hour limit or zero quota) **saves nothing**.
+| Checkpoint | HellaSwag | ARC-Easy | ARC-Challenge | SciQ | Arithmetic |
+|---|---|---|---|---|---|
+| Pretrain step 11,441 | 36.8% | 45.2% | 23.6% | 67.0% | 1.4% |
+| Pretrain step 13,000 | 36.0% | 43.0% | 24.0% | 68.4% | 3.4% |
+| Pretrain end (13,700) | 35.2% | 44.2% | 24.6% | 70.0% | 3.0% |
+| Anneal step 573 | 36.8% | 44.2% | 25.6% | 71.2% | 3.4% |
+| **Anneal end (2,300)** | **37.2%** | **49.0%** | **26.6%** | 69.8% | **5.0%** |
 
-**Rough timeline:** in the week from ~19 Dec, runs 7–8 finish pretraining and the anneal
-starts; in the following week, the anneal and chat finish. That puts v2 done around the end
-of December.
+Differences of about ±2% are noise at 500 questions. The anneal gave the clearest gain
+(ARC-Easy +5 points). Roughly: above GPT-2 small (124M) on HellaSwag and ARC-Easy, behind
+SmolLM2-135M (trained on ~280× more data).
+
+## 2. Next steps
+
+1. **When 08 Chat finishes** (up to ~11 h after it started), open its Logs and check:
+   - the preflight passed (`PREFLIGHT passed`);
+   - fine-tuning ran (`3/4 fine-tuning … at most N hours`, then val lines) and saved
+     `chat/sft/best.pt`;
+   - the evaluations at the end (`4/4 evaluations`): facts with and without search, the
+     chat suite, reasoning, HellaSwag base vs chat. `!! evaluation failed` lines mean one
+     evaluation broke but the model is still saved;
+   - the last line `BabyGPT v2.0 chat done`.
+2. **Try the model locally:** download `chat/sft/best.pt` (~500 MB) from 08 Chat's Output
+   tab and use the repo's chat command or web app. A 125M model runs fine on a Mac CPU.
+3. **Write up the results** (README / model card) and decide whether to publish the weights,
+   for example on the Hugging Face Hub.
+
+**If 08 Chat fails or is cut short:** fix the cause in a PR (Kaggle clones `main` at the
+start of every session), then run it again. It rebuilds its data from scratch each session,
+so there is nothing to carry over except the 07 Anneal input.
 
 ## 3. Kaggle traps
 
-- **Pinned self-input:** update it before *every* run (step 4), or the run silently redoes
-  old steps.
-- **Lost sessions:** a session stopped by Kaggle saves nothing, which is why runs stop
-  themselves at `SESSION_HOURS`.
-- **Queue:** new runs sometimes wait in a queue; restarting usually fixes it. Queue time
-  uses no quota.
-- **Sign-in:** the browser pane sometimes gets signed out of Kaggle, and the private notebook
-  then shows "404". Sign in again yourself; passwords are never stored anywhere.
+- **Pinned self-input:** a notebook's own output, added as an input, is pinned to a version.
+  Before a run that continues from a previous one, update it: Input panel → ⋯ →
+  **Check for updates** → **Update**, or the run silently redoes old steps.
+- **Adding an input:** in the Add Input panel, click ⊕ once. It turns into ⊖ when added;
+  clicking ⊖ removes it again. Close the panel with the X next to "Add Input".
+- **Environment:** set Session options → Environment to **Always use latest environment**.
+  Older notebooks were pinned to the November environment.
+- **Lost sessions:** a session stopped by Kaggle (12-hour limit or zero quota) saves
+  nothing, so runs stop themselves at `SESSION_HOURS` in `scripts/v2/session.env`
+  (11 now). When less than a full session of quota is left, set it to the quota left minus
+  ~40 minutes.
+- **Queue:** new runs sometimes wait in a queue; Stop Session then Save Version again
+  usually starts them. Queue time uses no quota.
+- **Sign-in:** the private notebooks show "404" when the browser isn't signed in to the
+  owner's account or a collaborator's. Sign in yourself; passwords are never stored anywhere.
 - **Tests run on Kaggle:** every GPU notebook runs `pytest` before training (`GPU_SETUP` in
   `scripts/v2/make_notebooks.py`), so tests must stay fast and offline.
-- **Editor quirks:** notebook cells may not render in the browser pane, but Save Version
-  still works. Don't click the cookie banner.
 
-## 4. Recent code changes
+## 4. Code changes since the last handoff
 
-**Merged (in `main`):**
-- **PR #29: checkpoint averaging for the anneal, and benchmarks after every session.**
-  - The anneal saves weight snapshots at steps 1900–2300. `babygpt/train/average.py`
-    averages them, and `final.pt` keeps the average only if its val loss beats `best.pt`.
-    `chat.sh` starts from `final.pt`.
-  - After every session, `train.sh` scores the model on HellaSwag, ARC-Easy,
-    ARC-Challenge, SciQ and arithmetic, and appends a row to `bench.csv` in the output.
-    It is capped at 15 minutes and never fails the run; `BENCH=0` skips it.
-- **PR #30:** the first version of this file.
-
-**Open, merge before run 7 once CI is green:**
-- **PR #31: the anneal's preflight fix.** Every session starts with a 3-step test run, and
-  for 07 Anneal it crashed with `decay_steps 2200 > max_steps 3`: the anneal would have
-  failed within minutes. It is fixed, and a test now runs the whole anneal stage end to end.
-  - If several copies of a run are attached as inputs, the scripts now continue from the
-    one that got furthest (by `log.csv`). With one input, nothing changes.
-  - 06 Pretrain behaves exactly as before.
-- **PR #32: 08 Chat fixes (stacked on #31).**
-  - Chat fine-tuning put 16 chats of up to 2,048 tokens on each GPU at once. That would
-    have run out of T4 memory, so it now does 1 chat per GPU per micro-batch, still 32
-    chats per step.
-  - Fine-tuning now has a time limit (`--hours`), set by `chat.sh` to the session length
-    minus 1.5 h, so 08 Chat can't be cut off at Kaggle's 12 hours with nothing saved.
-
-**Reading `bench.csv`:** compare runs with each other, not with published numbers (the
-scoring differs a little from lm-eval-harness). As a rough guide, a good 125M base model
-gets HellaSwag ~30–40%, ARC-Easy ~45–55%, ARC-Challenge ~25–30%, SciQ ~70–80%, and low
-arithmetic. Random guessing is 25% on the multiple-choice tasks.
+All merged into `main`:
+- **#29:** checkpoint averaging for the anneal (`babygpt/train/average.py`) and benchmarks
+  after every session (`babygpt/eval/bench.py`, appended to `bench.csv`).
+- **#31:** the anneal's 3-step preflight no longer crashes (`decay_steps` > `max_steps`), and
+  restores continue from the copy of a run that got furthest. An end-to-end anneal test
+  covers it.
+- **#34:** 08 Chat fits a T4 (1 chat per GPU per micro-batch × 32 accumulation steps) and
+  stops fine-tuning 1.5 h before the session ends, leaving time for the evaluations.
+- **#35, #36, #37:** `SESSION_HOURS` changes to fit each week's quota (11 now).
 
 ## 5. Open decisions and ideas
 
-- **Train on more data (~14B tokens instead of 7.2B)?** This was deferred to "week 3",
-  which is now. It needs data parts 4–6 (CPU notebooks, no GPU quota) and ~6–7 more 06
-  runs, about 2 more weeks. Decide from `bench.csv`: if the scores still rise clearly
-  between runs, it's worth it.
-- **The anneal at 2,048 context has never run on a T4.** It should fit: it uses the same
-  tokens per micro-batch as pretraining, and PyTorch uses its memory-efficient attention
-  kernel on T4s. If it runs out of memory, the 3-step preflight shows it within minutes. The
-  fix is `batch_size: 2`, `grad_accum_steps: 128` in `configs/v2.0/anneal.yaml`, which keeps
-  the same 524,288 tokens per step.
-- **08 Chat's data preparation needs the internet** (chat datasets, Simple Wikipedia for the
-  search index), so it can only be tested for real on Kaggle. Its preflight runs every step
-  at a tiny scale first, so a problem shows up early.
+- **Train on more data (~14B tokens)?** Pretraining scores were flat over its last sessions,
+  and the anneal gave the bigger jump, so more pretraining data is likely a smaller win
+  than better post-training. Revisit after seeing 08 Chat's evaluations.
+- **Chat history:** `babygpt/chat.py` drops the oldest tokens when a chat outgrows the
+  2,048-token context, which can cut off the system prompt. Better: always keep the system
+  prompt and drop whole old turns. Small change, not done yet.
 - **v2.1 post-training** (rejection sampling, on-policy DPO, merging): not now.
-- **Backing checkpoints up to the Hugging Face Hub** would end the pinned-input problem and
-  protect against lost sessions. It needs a Hugging Face token saved as a Kaggle secret.
-  Not started.
+- **Backing checkpoints up to the Hugging Face Hub** would end the pinned-input problem.
+  It needs a Hugging Face token saved as a Kaggle secret. Not started.
 - **Kaggle's TPU quota** (20 h/week, unused) would need a PyTorch/XLA port. Maybe later.
 
 ## 6. Working on the code
