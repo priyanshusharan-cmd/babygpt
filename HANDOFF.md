@@ -1,4 +1,4 @@
-# BabyGPT v2: handoff (updated 26 Dec 2026, night)
+# BabyGPT v2: handoff (updated 27 Dec 2026: v2 is finished)
 
 Read this first when you pick the project up again. It covers where training stands, what
 to do next, and the Kaggle traps that have cost time before.
@@ -18,7 +18,7 @@ is 1,024 tokens in pretraining and 2,048 after the anneal.
 | 05 Speed / ablation | speed test; Muon vs AdamW | done (Muon best) |
 | 06 Pretrain | 13,700 steps × 524,288 tokens, 1,024 context | **done** (version 25) |
 | 07 Anneal | 2,300 steps at 2,048 context, learning rate decays to ~0 | **done** (latest version) |
-| **08 Chat** | chat fine-tuning, then every evaluation | **running** (started 26 Dec, ~10 PM IST) |
+| 08 Chat | chat fine-tuning, then every evaluation | **done** (9.6 h, `BabyGPT v2.0 chat done`) |
 
 **06 Pretrain**, 9 sessions, each continuing from the previous one's output:
 
@@ -59,24 +59,30 @@ Differences of about ±2% are noise at 500 questions. The anneal gave the cleare
 (ARC-Easy +5 points). Roughly: above GPT-2 small (124M) on HellaSwag and ARC-Easy, behind
 SmolLM2-135M (trained on ~280× more data).
 
+**08 Chat:** 12,000 fine-tuning steps, chat val loss 2.5356 → **1.3723** (new best at every
+check). Output: `babygpt-v2/chat/sft/best.pt` plus `chat/evals/*.json`.
+
+| Evaluation | Result |
+|---|---|
+| Reasoning, answer directly | 39% (add 56, sub 50, mul 44, word 42, calc 4) |
+| Reasoning, think step by step | **75%** (add 100, sub 90, mul 84, word 94, calc 6) |
+| Facts, chat alone / chat + search / base | 34% / 42% / 66% of 50 |
+| Chat suite | stop rate 100%, leak rate 0%, avg 88 words |
+| HellaSwag, full 10,042 | base 33.0%, chat 31.2% (GPT-2 small ~29%) |
+
+The base facts score uses sentence completion, not chat, so the drop is partly format.
+Weak spots for v2.1: facts lost in chat tuning, and the calculator tool (4–6%).
+
 ## 2. Next steps
 
-1. **When 08 Chat finishes** (up to ~11 h after it started), open its Logs and check:
-   - the preflight passed (`PREFLIGHT passed`);
-   - fine-tuning ran (`3/4 fine-tuning … at most N hours`, then val lines) and saved
-     `chat/sft/best.pt`;
-   - the evaluations at the end (`4/4 evaluations`): facts with and without search, the
-     chat suite, reasoning, HellaSwag base vs chat. `!! evaluation failed` lines mean one
-     evaluation broke but the model is still saved;
-   - the last line `BabyGPT v2.0 chat done`.
-2. **Try the model locally:** download `chat/sft/best.pt` (~500 MB) from 08 Chat's Output
-   tab and use the repo's chat command or web app. A 125M model runs fine on a Mac CPU.
-3. **Write up the results** (README / model card) and decide whether to publish the weights,
-   for example on the Hugging Face Hub.
-
-**If 08 Chat fails or is cut short:** fix the cause in a PR (Kaggle clones `main` at the
-start of every session), then run it again. It rebuilds its data from scratch each session,
-so there is nothing to carry over except the 07 Anneal input.
+1. **Try the model locally:** download `chat/sft/best.pt` (~500 MB) from 08 Chat's Output
+   tab, then `.venv/bin/python -m babygpt.chat --ckpt <path>/best.pt` (the tokenizer is
+   stored inside the checkpoint; Apple GPU is picked automatically).
+2. **Write up the results** (README / model card); decide whether to publish the weights,
+   for example on the Hugging Face Hub, and keep a backup copy outside Kaggle.
+3. **v2.1 ideas, ranked:** rejection-sampled SFT + DPO on its own outputs; more calculator
+   and fact (search) examples so tuning stops erasing facts; distillation from a bigger
+   open model; the chat-history fix below. Extra pretraining tokens come last.
 
 ## 3. Kaggle traps
 
