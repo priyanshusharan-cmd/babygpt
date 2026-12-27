@@ -65,13 +65,15 @@ check). Output: `babygpt-v2/chat/sft/best.pt` plus `chat/evals/*.json`.
 | Evaluation | Result |
 |---|---|
 | Reasoning, answer directly | 39% (add 56, sub 50, mul 44, word 42, calc 4) |
-| Reasoning, think step by step | **75%** (add 100, sub 90, mul 84, word 94, calc 6) |
-| Facts, chat alone / chat + search / base | 34% / 42% / 66% of 50 |
+| Reasoning, think step by step | **92%** after #40 (calc 90); 75% on Kaggle, calc 6 |
+| Facts, chat alone / chat + search / base | 32% / **68%** after #40 (42% on Kaggle) / 66% of 50 |
 | Chat suite | stop rate 100%, leak rate 0%, avg 88 words |
 | HellaSwag, full 10,042 | base 33.0%, chat 31.2% (GPT-2 small ~29%) |
 
 The base facts score uses sentence completion, not chat, so the drop is partly format.
-Weak spots for v2.1: facts lost in chat tuning, and the calculator tool (4–6%).
+The Kaggle runs had a bug (#40): the v2 tokenizer merges `><`, so the search and calculator
+tools never fired. Re-measured locally with the fix, the scores marked "after #40" are the real ones.
+Weak spots for v2.1: answering directly (39%), facts without search, and writing clean search queries.
 
 ## 2. Next steps
 
