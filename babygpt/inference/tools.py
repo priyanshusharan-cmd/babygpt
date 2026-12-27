@@ -111,7 +111,16 @@ def tool_hook(tok, searcher=None) -> Callable[[list[int]], list[int]]:
     def hook(ids: list[int]) -> list[int]:
         tail = tok.decode(ids[-80:])
         result = calculator_call(tail) or search_call(tail, searcher)
-        return tok.encode_ordinary(result) if result else []
+        if result:
+            return tok.encode_ordinary(result)
+        # The v2 tokenizer has a "><" token, so the model may write "</calc><" in one go,
+        # starting the result tag itself. Answer that too, minus the "<" it already wrote.
+        if tail.endswith(f"{CALC_CLOSE}<") or tail.endswith(f"{SEARCH_CLOSE}<"):
+            head = tail[:-1]
+            result = calculator_call(head) or search_call(head, searcher)
+            if result:
+                return tok.encode_ordinary(result[1:])
+        return []
 
     return hook
 

@@ -1,7 +1,11 @@
 """Chat with a fine-tuned BabyGPT in the terminal.
 
 Usage:
-    python -m babygpt.chat --ckpt out/sft_42m/best.pt
+    python -m babygpt.chat --ckpt out/sft_42m/best.pt [--index indexes/simple_wiki]
+
+The search tool uses the Wikipedia index from ``python -m babygpt.rag.index`` when it exists.
+Without one, every search gets "nothing found", so the model never answers from search
+results it invented itself.
 """
 
 from __future__ import annotations
@@ -57,6 +61,24 @@ def reply(
     return tok.decode(out).strip(), stopped
 
 
+class NoSearch:
+    """Stands in for a missing index: every search finds nothing."""
+
+    def search(self, query: str, k: int = 1) -> list[str]:
+        return []
+
+
+def load_searcher(path: str | None):
+    """The Wikipedia index at ``path`` if it exists, else ``NoSearch``."""
+    from pathlib import Path
+
+    if path and Path(path).is_dir():
+        from babygpt.rag.index import WikiSearch
+
+        return WikiSearch.load(path)
+    return NoSearch()
+
+
 def main(argv: list[str] | None = None) -> None:
     from babygpt.sample import load_model
     from babygpt.tokenizer.load import tokenizer_from_meta
@@ -66,10 +88,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--ckpt", required=True)
     parser.add_argument("--temperature", type=float, default=0.4)
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--index", default="indexes/simple_wiki", help="Wikipedia index")
     args = parser.parse_args(argv)
 
     model, ckpt = load_model(args.ckpt, pick_device(args.device))
     tok = tokenizer_from_meta(ckpt["tokenizer"])
+    searcher = load_searcher(args.index)
+    if isinstance(searcher, NoSearch):
+        print(f"(no search index at {args.index}: searches will find nothing)")
     print("BabyGPT is ready. Type a message, or 'reset' to start over, 'quit' to exit.\n")
     history: list[dict[str, str]] = []
     while True:
@@ -91,6 +117,7 @@ def main(argv: list[str] | None = None) -> None:
             [{"role": "system", "content": SYSTEM_PROMPT}, *history],
             temperature=args.temperature,
             repetition_penalty=1.1,
+            searcher=searcher,
         )
         history.append({"role": "assistant", "content": answer})
         print(f"babygpt> {answer}\n")
